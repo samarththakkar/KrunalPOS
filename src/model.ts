@@ -10,32 +10,22 @@ export type Product = {
   code: string;
   en: string;
   gu: string;
-  brand: string;
-  category: string;
-  miracle: string;
-  hsn: string;
-  weight: number;
   bag: number;
   kg: number;
   active: boolean;
-  version: number;
 };
 export type Line = {
   id: string;
   unit: "bag" | "kg";
   qty: number;
   rate: number;
-  version: number;
+  standard: number;
 };
 export type Item = Line & {
   code: string;
   en: string;
   gu: string;
-  weight: number;
-  standard: number;
   amount: number;
-  miracle: string;
-  hsn: string;
 };
 export type Payment = { cash: number; online: number; name: string };
 export type RequestBill = Payment & { op: string; lines: Line[] };
@@ -48,7 +38,6 @@ export type Bill = Payment & {
   total: number;
   items: Item[];
 };
-export type Change = { date: string; staff: string; bag: number; kg: number };
 export const money = (p: number) =>
   "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export const day = (date = new Date()) =>

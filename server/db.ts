@@ -11,19 +11,13 @@ export type DB = {
 const schema = `
 CREATE SEQUENCE IF NOT EXISTS user_id_seq;
 CREATE SEQUENCE IF NOT EXISTS product_id_seq;
-CREATE TABLE IF NOT EXISTS printer(id int primary key check(id=1),host text not null,preflight boolean not null);
 CREATE TABLE IF NOT EXISTS users(
  id text primary key default 'usr_' || nextval('user_id_seq')::text, mobile text unique not null, name text not null,
  role text not null check(role in ('owner','cashier')),active boolean not null default true,
  password text not null);
-CREATE TABLE IF NOT EXISTS sessions(token text primary key, uid text references users, expires timestamptz not null);
 CREATE TABLE IF NOT EXISTS products(
  id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,en text not null,gu text not null,
- brand text not null, category text not null, miracle text not null, hsn text not null,
- weight integer not null, bag integer not null,kg integer not null,active boolean not null,version int not null);
-CREATE TABLE IF NOT EXISTS revisions(
- pid text references products, version int not null, staff text not null, date timestamptz default now(),
- bag integer not null,kg integer not null,primary key(pid,version));
+ bag integer not null,kg integer not null,active boolean not null);
 CREATE TABLE IF NOT EXISTS bills(
  no serial primary key,op text unique not null,uid text not null references users,staff text not null,
  date timestamptz not null default now(), items jsonb not null, total bigint not null,

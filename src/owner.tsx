@@ -30,7 +30,6 @@ import {
   type Product,
   type User,
   type Bill,
-  type Change,
   stamp,
   day,
   money,
@@ -492,8 +491,7 @@ export function Products() {
                 <div className="grow">
                   <b>{gu ? p.gu : p.en}</b>
                   <small>
-                    {p.code} · {p.weight / 1000} {t("kg", "કિલો")}{" "}
-                    {!p.active && t("• Inactive", "• બંધ")}
+                    {p.code} {!p.active && t("• Inactive", "• બંધ")}
                   </small>
                 </div>
                 <div className="right">
@@ -525,12 +523,10 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
     try {
       await api("products", {
         id: p?.id,
-        version: p?.version || 0,
         ...data,
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
         kg: parseDecimal(String(data.kg)),
-        weight: parseDecimal(String(data.weight), 3),
       });
       await refresh();
       close();
@@ -549,15 +545,10 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
           {(
             [
               ["code", t("Code", "કોડ")],
-              ["weight", t("Bag weight (kg)", "થેલીનું વજન (કિલો)")],
               ["gu", "ગુજરાતી નામ"],
               ["en", t("English name", "અંગ્રેજી નામ")],
               ["bag", t("Bag rate ₹", "થેલી ભાવ ₹")],
               ["kg", t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")],
-              ["brand", t("Brand", "બ્રાન્ડ")],
-              ["category", t("Category", "પ્રકાર")],
-              ["miracle", t("Miracle code", "મિરેકલ કોડ")],
-              ["hsn", "HSN"],
             ] as [keyof Product, string][]
           ).map(([k, label], i) => (
             <Field
@@ -565,15 +556,13 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
               title={label}
               name={k}
               maxLength={80}
-              required={i < 6}
+              required
               defaultValue={
                 !p
                   ? ""
-                  : i === 1
-                    ? p.weight / 1000
-                    : i === 4 || i === 5
-                      ? Number(p[k]) / 100
-                      : String(p[k])
+                  : i === 3 || i === 4
+                    ? Number(p[k]) / 100
+                    : String(p[k])
               }
             />
           ))}
@@ -591,29 +580,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
           {t("Save product", "વસ્તુ સાચવો")}
         </button>
       </form>
-      {p && <History p={p} />}
     </>
-  );
-}
-function History({ p }: { p: Product }) {
-  const { t } = useShop(),
-    { data, wait } = useData<Change[]>("history/" + p.id);
-  return (
-    <div className="panel">
-      <h2>{t("Rate history", "ભાવનો ઇતિહાસ")}</h2>
-      {wait ||
-        data?.map((x, i) => (
-          <div className="list row between" key={i}>
-            <div>
-              {x.staff}
-              <small>{stamp(x.date)}</small>
-            </div>
-            <b>
-              {money(x.bag)} / {money(x.kg)}
-            </b>
-          </div>
-        ))}
-    </div>
   );
 }
 export function Team() {

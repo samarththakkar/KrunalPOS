@@ -3,7 +3,6 @@ import { createConnection } from "node:net";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { privateHost, esc } from "../src/esc";
-import type { DB } from "./db";
 export type Status =
   | "CONNECTED"
   | "SENT"
@@ -76,20 +75,17 @@ export function send(
     });
   });
 }
-export function bridge(db: DB) {
+export function bridge() {
   const r = Router(),
     envIP = process.env.PRINTER_IP || "";
-  const current = async () =>
+  let saved = { host: "", check: false };
+  const current = () =>
     envIP
       ? { host: envIP, check: process.env.PRINTER_STATUS === "true" }
-      : (
-          await db.query(
-            'select host,preflight as "check" from printer where id=1',
-          )
-        )[0] || { host: "", check: false };
+      : saved;
   let busy = false;
-  r.get("/", async (_, res) => {
-    const { host, check } = await current();
+  r.get("/", (_, res) => {
+    const { host, check } = current();
     res.json({
       ready: privateHost(host),
       host: privateHost(host) ? host : "",
@@ -97,7 +93,7 @@ export function bridge(db: DB) {
       editable: !envIP && res.locals.local && res.locals.user.role === "owner",
     });
   });
-  r.post("/configure", async (req, res) => {
+  r.post("/configure", (req, res) => {
     if (envIP || !res.locals.local || res.locals.user.role !== "owner")
       return res.status(403).json({ error: "FORBIDDEN" });
     const { host, check } = z
@@ -106,17 +102,14 @@ export function bridge(db: DB) {
         check: z.boolean(),
       })
       .parse(req.body);
-    await db.query(
-      "insert into printer values(1,$1,$2) on conflict(id) do update set host=$1,preflight=$2",
-      [host, check],
-    );
-    res.json({ host, check });
+    saved = { host, check };
+    res.json(saved);
   });
   r.post(
     "/",
     rateLimit({ windowMs: 60000, limit: 45, message: { error: "LIMIT" } }),
     async (req, res) => {
-      const { host, check } = await current();
+      const { host, check } = current();
       if (!privateHost(host)) return res.json({ status: "UNCONFIGURED" });
       if (busy) return res.json({ status: "BUSY" });
       const { bits, width, cut } = z

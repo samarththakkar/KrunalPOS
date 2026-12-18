@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   randomBytes,
-  createHash,
+  createHmac,
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
@@ -21,7 +21,31 @@ import {
 import { bridge } from "./bridge";
 import { exportSales } from "./export";
 const derive = promisify(scrypt);
-const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+const sessionSecret = process.env.SESSION_SECRET
+  ? Buffer.from(process.env.SESSION_SECRET)
+  : randomBytes(32);
+function signSession(uid: string) {
+  const exp = Date.now() + 12 * 3600 * 1000;
+  const payload = `${uid}.${exp}`;
+  const sig = createHmac("sha256", sessionSecret).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+function verifySession(raw: string) {
+  const parts = raw.split(".");
+  if (parts.length !== 3) return "";
+  const [uid, expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (!uid || !Number.isFinite(exp) || exp <= Date.now()) return "";
+  const expected = createHmac("sha256", sessionSecret)
+    .update(`${uid}.${expStr}`)
+    .digest("hex");
+  if (
+    sig.length !== expected.length ||
+    !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
+  )
+    return "";
+  return uid;
+}
 async function hash(p: string, salt = randomBytes(16).toString("hex")) {
   return salt + ":" + ((await derive(p, salt, 64)) as Buffer).toString("hex");
 }
@@ -53,25 +77,19 @@ const product = z.object({
   code: str.transform((s) => s.toUpperCase()),
   gu: str,
   en: str,
-  brand: optional,
-  category: optional,
-  weight: positive,
-  hsn: optional,
-  miracle: optional,
   bag: positive,
   kg: positive,
   active: z.boolean(),
-  version: z.number().int().nonnegative(),
 });
 const userId = z.string().regex(/^usr_[a-z0-9]+$/);
 const productId = z.string().regex(/^prd_[a-z0-9]+$/);
 const opId = z.string().regex(/^op_[a-z0-9]{6,32}$/);
 const line = z.object({
   id: productId,
-  version: positive,
   qty: positive,
   unit: z.enum(["bag", "kg"]),
   rate: positive,
+  standard: positive,
 });
 const lines = z.array(line).min(1).max(80);
 const value = z.number().int().nonnegative().max(100000000000);
@@ -86,41 +104,22 @@ const fields = "id,mobile,name,role,active";
 const cols =
   'no,op,uid as "staffId",staff,date,items,total::float8,cash::float8,online::float8,name';
 const token = (req: Request) =>
-  digest(
-    req.get("authorization")?.replace(/^Bearer /, "") ||
-      req.headers.cookie?.match(/(?:^|; )ksa=([a-f0-9]+)/)?.[1] ||
-      "",
-  );
+  req.get("authorization")?.replace(/^Bearer /, "") ||
+  req.headers.cookie?.match(/(?:^|; )ksa=([^;]+)/)?.[1] ||
+  "";
 async function write(
   q: Query,
   id: string | undefined,
   p: z.infer<typeof product>,
-  staff: string,
 ) {
-  const vals = [
-    p.code,
-    p.en,
-    p.gu,
-    p.brand,
-    p.category,
-    p.miracle,
-    p.hsn,
-    p.weight,
-    p.bag,
-    p.kg,
-    p.active,
-  ];
+  const vals = [p.code, p.en, p.gu, p.bag, p.kg, p.active];
   const [row] = await q<Product>(
-    p.version
-      ? "update products set code=$2,en=$3,gu=$4,brand=$5,category=$6,miracle=$7,hsn=$8,weight=$9,bag=$10,kg=$11,active=$12,version=version+1 where id=$1 and version=$13 returning *"
-      : "insert into products(code,en,gu,brand,category,miracle,hsn,weight,bag,kg,active,version) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1) returning *",
-    p.version ? [id, ...vals, p.version] : vals,
+    id
+      ? "update products set code=$2,en=$3,gu=$4,bag=$5,kg=$6,active=$7 where id=$1 returning *"
+      : "insert into products(code,en,gu,bag,kg,active) values($1,$2,$3,$4,$5,$6) returning *",
+    id ? [id, ...vals] : vals,
   );
-  if (!row) throw new Fail(409, "STALE");
-  await q(
-    "insert into revisions(pid,version,staff,bag,kg) values($1,$2,$3,$4,$5)",
-    [row.id, row.version, staff, p.bag, p.kg],
-  );
+  if (!row) throw new Fail(404, "MISSING");
   return row;
 }
 async function quote(q: Query, ls: RequestBill["lines"]) {
@@ -131,20 +130,18 @@ async function quote(q: Query, ls: RequestBill["lines"]) {
   const seen = new Set<string>();
   const items = ls.map((l) => {
     const p = rows.find((p) => p.id === l.id);
-    if (!p || p.version !== l.version) throw new Fail(409, "STALE");
+    if (!p || (l.standard !== undefined && p[l.unit] !== l.standard))
+      throw new Fail(409, "STALE");
     if (seen.has(l.id + l.unit) || (l.unit === "bag" && l.qty % 1000))
       throw new Fail(400, "QUANTITY");
     seen.add(l.id + l.unit);
-    const { code, en, gu, weight, miracle, hsn } = p;
+    const { code, en, gu } = p;
     if (amount(l) < 1) throw new Fail(400, "AMOUNT");
     return {
       ...l,
       code,
       en,
       gu,
-      weight,
-      miracle,
-      hsn,
       standard: p[l.unit],
       amount: amount(l),
     };
@@ -224,10 +221,7 @@ export function appFor(db: DB) {
               bag: b * 100,
               kg: k * 100,
               active: true,
-              version: 0,
-              weight: i === 2 ? 40000 : 50000,
             }),
-            p.name,
           );
     });
     res.json({ ok: true });
@@ -241,12 +235,7 @@ export function appFor(db: DB) {
     const key = await hash(password, row?.password.split(":")[0]);
     if (!row || !timingSafeEqual(Buffer.from(row.password), Buffer.from(key)))
       throw new Fail(401, "LOGIN");
-    const secret = randomBytes(32).toString("hex");
-    await db.query("delete from sessions where expires<now()");
-    await db.query(
-      "insert into sessions values($1,$2,now()+interval '12 hours')",
-      [digest(secret), row.id],
-    );
+    const secret = signSession(row.id);
     delete row.password;
     if (req.get("X-KSA") === "native") res.json({ user: row, token: secret });
     else {
@@ -260,20 +249,20 @@ export function appFor(db: DB) {
     }
   });
   api.use(async (req, res, next) => {
-    const [user] = await db.query(
-      "select " +
-        fields +
-        " from users join sessions on uid=id where token=$1 and expires>now() and active",
-      [token(req)],
-    );
+    const uid = verifySession(token(req));
+    const [user] = uid
+      ? await db.query(
+          "select " + fields + " from users where id=$1 and active",
+          [uid],
+        )
+      : [];
     if (!user) throw new Fail(401, "SESSION");
     res.locals.user = user;
     res.locals.local = local(req);
     next();
   });
   api.get("/me", (_, r) => r.json(r.locals.user));
-  api.post("/logout", async (req, res) => {
-    await db.query("delete from sessions where token=$1", [token(req)]);
+  api.post("/logout", (_req, res) => {
     res.clearCookie("ksa").json({ ok: true });
   });
   api.get("/products", async (_, r) =>
@@ -281,7 +270,7 @@ export function appFor(db: DB) {
       await db.query(
         r.locals.user.role === "owner"
           ? "select * from products order by code"
-          : "select id,code,en,gu,brand,category,weight,bag,kg,version,active from products where active order by code",
+          : "select * from products where active order by code",
       ),
     ),
   );
@@ -350,7 +339,7 @@ export function appFor(db: DB) {
       )[0] || null,
     );
   });
-  api.use("/printer", bridge(db));
+  api.use("/printer", bridge());
   api.use((_, res, next) => {
     if (res.locals.user.role !== "owner") throw new Fail(403, "FORBIDDEN");
     next();
@@ -409,40 +398,25 @@ export function appFor(db: DB) {
         "update users set active=$2,name=$3,mobile=coalesce($4,mobile),role=$5,password=coalesce($6,password) where id=$1",
         [id, data.active, data.name, data.mobile ?? null, nextRole, pw],
       );
-      if (!data.active || pw || nextRole !== existing.role)
-        await q("delete from sessions where uid=$1", [id]);
     });
     res.json({ ok: true });
   });
   api.post("/products", async (req, res) => {
     const p = product.extend({ id: productId.optional() }).parse(req.body);
-    if (!!p.version !== !!p.id) throw new Fail(400, "INVALID");
-    res.json(
-      await db.tx((q) =>
-        write(q, p.id, p, res.locals.user.name),
-      ),
-    );
+    res.json(await db.tx((q) => write(q, p.id, p)));
   });
   api.post("/prices", async (req, res) => {
     const rows = z
-      .array(product.extend({ id: productId, version: positive }))
+      .array(product.extend({ id: productId }))
       .min(1)
       .max(500)
       .parse(req.body);
     await db.tx(async (q) => {
       for (const p of rows.sort((a, b) => a.id.localeCompare(b.id)))
-        await write(q, p.id, p, res.locals.user.name);
+        await write(q, p.id, p);
     });
     res.json({ ok: true });
   });
-  api.get("/history/:id", async (req, res) =>
-    res.json(
-      await db.query(
-        "select date,staff,bag,kg from revisions where pid=$1 order by version desc",
-        [productId.parse(req.params.id)],
-      ),
-    ),
-  );
   api.get("/sales", async (req, res) => {
     const { from, to, format } = z
       .object({

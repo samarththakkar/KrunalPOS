@@ -63,15 +63,15 @@ export function POS({ visible }: { visible: boolean }) {
     tender <= total &&
     (mode !== 2 || (tender > 0 && tender < total));
   const changed = cart.some(
-    (l) => !active.some((v) => v.id === l.id && v.version === l.version),
+    (l) => !active.some((v) => v.id === l.id && v[l.unit] === l.standard),
   );
   const lines = cart.map(({ p, ...l }) => l);
   const proposed: Line = {
     id: p?.id || "",
-    version: p?.version || 1,
     unit,
     qty: parseDecimal(qty, 3),
     rate: parseDecimal(price),
+    standard: p ? p[unit] : 0,
   };
   const valid =
     proposed.qty > 0 &&
@@ -133,9 +133,9 @@ export function POS({ visible }: { visible: boolean }) {
       set(
         cart.map((l) => {
           const v = all.find((x) => x.active && l.id === x.id);
-          return !v || v.version === l.version
+          return !v || v[l.unit] === l.standard
             ? l
-            : { ...l, p: v, version: v.version, rate: v[l.unit] };
+            : { ...l, p: v, standard: v[l.unit], rate: v[l.unit] };
         }),
       );
       checkout(false);
@@ -443,10 +443,7 @@ export function POS({ visible }: { visible: boolean }) {
             <>
               <div className="row between">
                 <div>
-                  <small>
-                    {p.code} · {p.weight / 1000}{" "}
-                    {t("kg per bag", "કિલો પ્રતિ થેલી")}
-                  </small>
+                  <small>{p.code}</small>
                   <h2>{label(p)}</h2>
                 </div>
                 <button className="plain" onClick={resetSearch}>

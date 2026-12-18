@@ -105,7 +105,7 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   const [p] = await req("products", undefined, a);
   assert.match(p.id, /^prd_\d+$/);
   const lines = [
-    { id: p.id, qty: 1250, unit: "kg", version: p.version, rate: 3002 },
+    { id: p.id, qty: 1250, unit: "kg", standard: p.kg, rate: 3002 },
   ];
   const order = {
     op: "op_test000001",
@@ -119,7 +119,7 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("bills", { ...order, name: "Ramesh" }, k, 400);
   await req(
     "bills",
-    { ...order, lines: [{ ...lines[0], unit: "bag" }] },
+    { ...order, lines: [{ ...lines[0], unit: "bag", standard: p.bag }] },
     k,
     400,
   );
