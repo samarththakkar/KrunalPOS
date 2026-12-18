@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users(
  role text not null check(role in ('owner','cashier')),active boolean not null default true,
  password text not null);
 CREATE TABLE IF NOT EXISTS products(
- id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,en text not null,gu text not null,
+ id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,gu text not null,
  bag integer not null,kg integer not null,active boolean not null);
 CREATE TABLE IF NOT EXISTS bills(
  no serial primary key,op text unique not null,uid text not null references users,staff text not null,

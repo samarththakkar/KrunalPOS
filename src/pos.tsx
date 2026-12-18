@@ -53,7 +53,7 @@ export function POS({ visible }: { visible: boolean }) {
   const active = products.filter((x) => x.active),
     results = find(active, q);
   const total = cart.reduce((n, i) => n + amount(i), 0);
-  const label = (v: Product) => (gu ? v.gu : v.en);
+  const label = (v: Product) => v.gu;
   const unitName = (u: string) =>
     u === "bag" ? t("Bag", "થેલી") : t("kg", "કિલો");
   const tender = mode === 0 ? total : mode === 1 ? 0 : parseDecimal(cash);

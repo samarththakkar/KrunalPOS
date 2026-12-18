@@ -8,7 +8,6 @@ export type User = {
 export type Product = {
   id: string;
   code: string;
-  en: string;
   gu: string;
   bag: number;
   kg: number;
@@ -23,7 +22,6 @@ export type Line = {
 };
 export type Item = Line & {
   code: string;
-  en: string;
   gu: string;
   amount: number;
 };
@@ -70,16 +68,16 @@ export const validName = (s: string) =>
   /^[\u0a80-\u0aff .’'-]+$/u.test(s) &&
   s.length <= 90;
 export const sample = [
-  ["Amul Dan", "અમૂલ દાણ", 1450, 30],
-  ["Kapasiya Khol Cotton", "કપાસિયા ખોળ", 1800, 38],
-  ["Ghau Bhusu Wheat bran", "ઘઉંનું ભૂસું", 1000, 25],
-  ["Makai Maize", "મકાઈ", 1250, 27],
-  ["Amul Dan Premium", "અમૂલ દાણ પ્રીમિયમ", 1600, 34],
-  ["Amul Dan Gold", "અમૂલ દાણ ગોલ્ડ", 1700, 36],
-  ["Magfali Khol", "મગફળી ખોળ", 1900, 40],
-  ["Soyabean Khol", "સોયાબીન ખોળ", 2000, 42],
-  ["Makai Bhuko", "મકાઈ ભૂકો", 1300, 28],
-  ["Chana Churi", "ચણા ચૂરી", 1350, 29],
-  ["Bajri", "બાજરી", 1400, 30],
-  ["Kapasiya Bij", "કપાસિયા બીજ", 1500, 32],
+  ["અમૂલ દાણ", 1450, 30],
+  ["કપાસિયા ખોળ", 1800, 38],
+  ["ઘઉંનું ભૂસું", 1000, 25],
+  ["મકાઈ", 1250, 27],
+  ["અમૂલ દાણ પ્રીમિયમ", 1600, 34],
+  ["અમૂલ દાણ ગોલ્ડ", 1700, 36],
+  ["મગફળી ખોળ", 1900, 40],
+  ["સોયાબીન ખોળ", 2000, 42],
+  ["મકાઈ ભૂકો", 1300, 28],
+  ["ચણા ચૂરી", 1350, 29],
+  ["બાજરી", 1400, 30],
+  ["કપાસિયા બીજ", 1500, 32],
 ] as const;

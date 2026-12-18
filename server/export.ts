@@ -36,7 +36,6 @@ export async function exportSales(
     "Bill",
     "Code",
     "Product",
-    "Gujarati",
     "Unit",
     "Quantity",
     "Standard INR",
@@ -66,7 +65,6 @@ export async function exportSales(
       items.addRow([
         b.no,
         safe(i.code),
-        safe(i.en),
         safe(i.gu),
         i.unit,
         i.qty / 1000,

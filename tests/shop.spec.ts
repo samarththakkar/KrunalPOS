@@ -43,7 +43,7 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await btn("Sign in").click();
   await expect(btn("બિલિંગ")).toBeVisible();
   await expect(btn("English")).toHaveCount(0);
-  await p.getByRole("searchbox").fill("amul");
+  await p.getByRole("searchbox").fill("001");
   await p.locator("button.list").first().click();
   await p.getByLabel("જથ્થો").fill("2");
   await p.getByLabel("વેચાણ ભાવ").fill("1400");

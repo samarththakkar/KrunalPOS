@@ -149,7 +149,7 @@ export function find(products: Product[], q: string) {
     terms = s.split(/\s+/);
   return products
     .filter((p) => {
-      const hay = [p.code, p.en, p.gu]
+      const hay = [p.code, p.gu]
         .join(" ")
         .toLowerCase();
       return terms.every((v) => hay.includes(v));

@@ -50,7 +50,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       String(b.no),
       b.name,
       b.staff,
-      ...b.items.flatMap((i) => [i.gu, i.en, i.code]),
+      ...b.items.flatMap((i) => [i.gu, i.code]),
     ]
       .join(" ")
       .toLowerCase()
@@ -118,7 +118,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       >
         <div className="grow">
           <b>
-            #{i.b.no} · {gu ? i.gu : i.en}
+            #{i.b.no} · {i.gu}
           </b>
           <small>
             {i.b.staff} · {i.qty / 1000} {unit(i.unit)}
@@ -130,7 +130,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     products.map((g) => (
       <div key={g[0].id + g[0].unit} className="list row">
         <div className="grow">
-          <b>{gu ? g[0].gu : g[0].en}</b>
+          <b>{g[0].gu}</b>
           <small>
             {g.reduce((a, v) => a + v.qty, 0) / 1000} {unit(g[0].unit)}
           </small>
@@ -470,7 +470,7 @@ export function Products() {
             bulk ? (
               <div key={p.id} className="list rategrid">
                 <b>
-                  {gu ? p.gu : p.en}
+                  {p.gu}
                   <small>{p.code}</small>
                 </b>
                 {(["bag", "kg"] as const).map((k) => (
@@ -490,7 +490,7 @@ export function Products() {
             ) : (
               <button className="flat list" key={p.id} onClick={() => edit(p)}>
                 <div className="grow">
-                  <b>{gu ? p.gu : p.en}</b>
+                  <b>{p.gu}</b>
                   <small>
                     {p.code} {!p.active && t("• Inactive", "• બંધ")}
                   </small>
@@ -517,9 +517,7 @@ export function Products() {
 function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
   const { t, products, refresh, notice } = useShop();
   const [busy, wait] = useState(false);
-  const [en, setEn] = useState(p?.en || "");
   const [guName, setGuName] = useState(p?.gu || "");
-  const [guEdited, setGuEdited] = useState(Boolean(p));
   const nextCode = String(
     products.reduce(
       (m, x) => (/^\d+$/.test(x.code) ? Math.max(m, Number(x.code)) : m),
@@ -529,13 +527,13 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
-    const guValue = guName.trim() || transliterate(en);
+    const guValue = transliterate(guName);
+    setGuName(guValue);
     wait(true);
     try {
       await api("products", {
         id: p?.id,
         code: p ? p.code : "",
-        en: en.trim(),
         gu: guValue,
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
@@ -561,31 +559,32 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             value={p ? p.code : nextCode}
             readOnly
           />
-          <Field
-            title={t("English name", "અંગ્રેજી નામ")}
-            name="en"
-            maxLength={80}
-            required
-            autoFocus={!p}
-            value={en}
-            onChange={(e) => {
-              const v = e.target.value;
-              setEn(v);
-              if (!guEdited) setGuName(transliterate(v));
-            }}
-          />
-          <Field
-            title="ગુજરાતી નામ"
-            name="gu"
-            maxLength={80}
-            required
-            value={guName}
-            onChange={(e) => {
-              const v = e.target.value;
-              setGuName(v);
-              setGuEdited(v.length > 0);
-            }}
-          />
+          <label>
+            {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
+            <input
+              name="gu"
+              maxLength={80}
+              required
+              autoFocus={!p}
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="done"
+              placeholder={t("e.g. Amul Dan", "દા.ત. Amul Dan")}
+              value={guName}
+              onChange={(e) => setGuName(e.target.value)}
+              onBlur={() => setGuName(transliterate(guName))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                  e.currentTarget.blur();
+              }}
+            />
+            <small>
+              {t(
+                "Type in English and tap outside. Check the Gujarati spelling.",
+                "અંગ્રેજીમાં લખીને બહાર ટૅપ કરો. ગુજરાતી જોડણી તપાસો.",
+              )}
+            </small>
+          </label>
           <Field
             title={t("Bag rate ₹", "થેલી ભાવ ₹")}
             name="bag"
