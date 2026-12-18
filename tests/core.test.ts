@@ -84,6 +84,7 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   const a = (await req("login", acct)).token;
   const who = { ...acct, login: "worker", name: "કેશિયર" };
   const user = await req("users", who, a);
+  assert.match(user.id, /^usr_\d+$/);
   const k = (await req("login", who)).token;
   await req("printer/configure", { host: "192.168.1.55", check: true }, k, 403);
   await req("printer/configure", { host: "127.0.0.1", check: true }, a, 400);
@@ -93,11 +94,12 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("sales", undefined, k, 403);
   await req("products", {}, k, 403);
   const [p] = await req("products", undefined, a);
+  assert.match(p.id, /^prd_\d+$/);
   const lines = [
     { id: p.id, qty: 1250, unit: "kg", version: p.version, rate: 3002 },
   ];
   const order = {
-    op: crypto.randomUUID(),
+    op: "op_test000001",
     cash: 2000,
     online: 1753,
     name: "રમેશ",
@@ -120,7 +122,7 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   assert.equal(b.items[0].standard, p.kg);
   await req("bills", { ...order, name: "જય" }, k, 409);
   await req("products", { ...p, kg: 4500 }, a);
-  await req("bills", { ...order, op: crypto.randomUUID() }, k, 409);
+  await req("bills", { ...order, op: "op_test000002" }, k, 409);
   assert.equal((await req("bills", order, k)).items[0].standard, p.kg);
   assert.equal((await req("last", undefined, k)).no, b.no);
   assert.equal(await req("last", undefined, a), null);
@@ -190,12 +192,10 @@ test("local database reopens with saved receipt intact", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ksa-reopen-"));
   let db = await connect("", dir);
   try {
-    const uid = crypto.randomUUID(),
-      op = crypto.randomUUID();
-    await db.query(
-      "insert into users(id,login,name,role,password) values($1,'tester','Tester','owner','test')",
-      [uid],
+    const [{ id: uid }] = await db.query<{ id: string }>(
+      "insert into users(login,name,role,password) values('tester','Tester','owner','test') returning id",
     );
+    const op = "op_reopen0001";
     await db.query(
       "insert into bills(op,uid,staff,items,total,cash,online,name) values($1,$2,'Tester',$3,200,100,100,'રમેશ')",
       [op, uid, JSON.stringify([{ gu: "મકાઈ", rate: 200 }])],

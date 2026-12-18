@@ -2,7 +2,6 @@ import express, { type ErrorRequestHandler, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   randomBytes,
-  randomUUID,
   createHash,
   scrypt,
   timingSafeEqual,
@@ -60,8 +59,11 @@ const product = z.object({
   active: z.boolean(),
   version: z.number().int().nonnegative(),
 });
+const userId = z.string().regex(/^usr_[a-z0-9]+$/);
+const productId = z.string().regex(/^prd_[a-z0-9]+$/);
+const opId = z.string().regex(/^op_[a-z0-9]{6,32}$/);
 const line = z.object({
-  id: z.uuid(),
+  id: productId,
   version: positive,
   qty: positive,
   unit: z.enum(["bag", "kg"]),
@@ -70,7 +72,7 @@ const line = z.object({
 const lines = z.array(line).min(1).max(80);
 const value = z.number().int().nonnegative().max(100000000000);
 const order = z.object({
-  op: z.uuid(),
+  op: opId,
   lines,
   cash: value,
   online: value,
@@ -87,12 +89,11 @@ const token = (req: Request) =>
   );
 async function write(
   q: Query,
-  id: string,
+  id: string | undefined,
   p: z.infer<typeof product>,
   staff: string,
 ) {
   const vals = [
-    id,
     p.code,
     p.en,
     p.gu,
@@ -108,19 +109,19 @@ async function write(
   const [row] = await q<Product>(
     p.version
       ? "update products set code=$2,en=$3,gu=$4,brand=$5,category=$6,miracle=$7,hsn=$8,weight=$9,bag=$10,kg=$11,active=$12,version=version+1 where id=$1 and version=$13 returning *"
-      : "insert into products values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1) returning *",
-    p.version ? [...vals, p.version] : vals,
+      : "insert into products(code,en,gu,brand,category,miracle,hsn,weight,bag,kg,active,version) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1) returning *",
+    p.version ? [id, ...vals, p.version] : vals,
   );
   if (!row) throw new Fail(409, "STALE");
   await q(
     "insert into revisions(pid,version,staff,bag,kg) values($1,$2,$3,$4,$5)",
-    [id, row.version, staff, p.bag, p.kg],
+    [row.id, row.version, staff, p.bag, p.kg],
   );
   return row;
 }
 async function quote(q: Query, ls: RequestBill["lines"]) {
   const rows = await q<Product>(
-    "select * from products where id=any($1::uuid[]) and active order by id for share",
+    "select * from products where id=any($1::text[]) and active order by id for share",
     [ls.map((l) => l.id)],
   );
   const seen = new Set<string>();
@@ -204,14 +205,14 @@ export function appFor(db: DB) {
     const password = await hash(p.password);
     await db.tx(async (q) => {
       await q(
-        "insert into users(id,name,login,password,role) values($1,$2,$3,$4,'owner')",
-        [randomUUID(), p.name, p.login, password],
+        "insert into users(name,login,password,role) values($1,$2,$3,'owner')",
+        [p.name, p.login, password],
       );
       if (p.demo)
         for (const [i, [en, gu, b, k]] of sample.entries())
           await write(
             q,
-            randomUUID(),
+            undefined,
             product.parse({
               code: String(i + 1).padStart(3, "0"),
               en,
@@ -358,15 +359,15 @@ export function appFor(db: DB) {
     res.json(
       (
         await db.query(
-          "insert into users(id,name,login,password,role) values($1,$2,$3,$4,'cashier') returning " +
+          "insert into users(name,login,password,role) values($1,$2,$3,'cashier') returning " +
             fields,
-          [randomUUID(), a.name, a.login, await hash(a.password)],
+          [a.name, a.login, await hash(a.password)],
         )
       )[0],
     );
   });
   api.patch("/users/:id", async (req, res) => {
-    const id = z.uuid().parse(req.params.id);
+    const id = userId.parse(req.params.id);
     const data = z
       .object({
         active: z.boolean(),
@@ -387,17 +388,17 @@ export function appFor(db: DB) {
     res.json({ ok: true });
   });
   api.post("/products", async (req, res) => {
-    const p = product.extend({ id: z.uuid().optional() }).parse(req.body);
+    const p = product.extend({ id: productId.optional() }).parse(req.body);
     if (!!p.version !== !!p.id) throw new Fail(400, "INVALID");
     res.json(
       await db.tx((q) =>
-        write(q, p.id || randomUUID(), p, res.locals.user.name),
+        write(q, p.id, p, res.locals.user.name),
       ),
     );
   });
   api.post("/prices", async (req, res) => {
     const rows = z
-      .array(product.extend({ id: z.uuid(), version: positive }))
+      .array(product.extend({ id: productId, version: positive }))
       .min(1)
       .max(500)
       .parse(req.body);
@@ -411,7 +412,7 @@ export function appFor(db: DB) {
     res.json(
       await db.query(
         "select date,staff,bag,kg from revisions where pid=$1 order by version desc",
-        [z.uuid().parse(req.params.id)],
+        [productId.parse(req.params.id)],
       ),
     ),
   );

@@ -13,7 +13,7 @@ import {
   X,
   RefreshCw,
 } from "lucide-react";
-import { api, errorText, uuid } from "./api";
+import { api, errorText, opId } from "./api";
 import {
   amount,
   money,
@@ -167,7 +167,7 @@ export function POS({ visible }: { visible: boolean }) {
     err("");
     const body = pending || {
       lines,
-      op: uuid(),
+      op: opId(),
       name: mode ? name : "",
       cash: tender,
       online: total - tender,

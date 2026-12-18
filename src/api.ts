@@ -90,15 +90,8 @@ export const dayLabel = (date: string) =>
     year: "numeric",
     timeZone: "Asia/Kolkata",
   });
-export function uuid() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  return [...bytes]
-    .map(
-      (b, i) =>
-        ([4, 6, 8, 10].includes(i) ? "-" : "") +
-        b.toString(16).padStart(2, "0"),
-    )
-    .join("");
+const OP_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
+export function opId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return "op_" + [...bytes].map((b) => OP_ALPHABET[b & 31]).join("");
 }
