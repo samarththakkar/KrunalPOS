@@ -15,14 +15,15 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   const pass = "shop-test-001";
   await p.goto("/");
   await p.getByLabel("Owner name").fill("Samarth");
-  await p.getByLabel("Username").fill("owner");
+  await p.getByLabel("Mobile number").fill("9876543210");
   await p.getByLabel("Password").fill(pass);
   await p.getByRole("checkbox").check();
   await btn("Create account").click();
   await btn("Team").click();
-  await btn("Add cashier").click();
+  await btn("Add user").click();
   await p.getByLabel("Display name").fill("અમિત");
-  await p.getByLabel("Username").fill("amit");
+  await p.getByLabel("Mobile number").fill("9876543211");
+  await p.getByLabel("Role").selectOption("cashier");
   await p.getByLabel("Password").fill(pass);
   await btn("Save").click();
   await expect(p.getByText("Account saved.")).toBeVisible();
@@ -30,13 +31,13 @@ test("create staff, bill, recover payment, print, audit and export", async ({
     viewport: { width: 1260, height: 820 },
   });
   await owner.goto("http://127.0.0.1:4497/");
-  await owner.getByLabel("Username").fill("owner");
+  await owner.getByLabel("Mobile number").fill("9876543210");
   await owner.getByLabel("Password").fill(pass);
   await owner.getByRole("button", { name: "Sign in" }).click();
   await expect(owner.getByText("Sales overview")).toBeVisible();
   await p.getByRole("button", { name: "Sign out" }).first().click();
   await p.getByText("Sign out", { exact: true }).click();
-  await p.getByLabel("Username").fill("amit");
+  await p.getByLabel("Mobile number").fill("9876543211");
   await p.getByLabel("Password").fill(pass);
   await btn("Sign in").click();
   await expect(btn("બિલિંગ")).toBeVisible();

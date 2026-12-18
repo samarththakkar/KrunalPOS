@@ -13,10 +13,9 @@ CREATE SEQUENCE IF NOT EXISTS user_id_seq;
 CREATE SEQUENCE IF NOT EXISTS product_id_seq;
 CREATE TABLE IF NOT EXISTS printer(id int primary key check(id=1),host text not null,preflight boolean not null);
 CREATE TABLE IF NOT EXISTS users(
- id text primary key default 'usr_' || nextval('user_id_seq')::text, login text unique not null, name text not null,
+ id text primary key default 'usr_' || nextval('user_id_seq')::text, mobile text unique not null, name text not null,
  role text not null check(role in ('owner','cashier')),active boolean not null default true,
  password text not null);
-CREATE UNIQUE INDEX IF NOT EXISTS one_owner ON users(role) WHERE role='owner';
 CREATE TABLE IF NOT EXISTS sessions(token text primary key, uid text references users, expires timestamptz not null);
 CREATE TABLE IF NOT EXISTS products(
  id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,en text not null,gu text not null,

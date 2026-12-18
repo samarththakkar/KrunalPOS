@@ -617,7 +617,7 @@ function History({ p }: { p: Product }) {
   );
 }
 export function Team() {
-  const { t, notice } = useShop(),
+  const { user, t, notice } = useShop(),
     { data, wait, reload } = useData<User[]>("users");
   const [p, edit] = useState<User | null>(),
     [busy, lock] = useState(false);
@@ -628,7 +628,12 @@ export function Team() {
     try {
       await api(
         p ? "users/" + p.id : "users",
-        { ...d, active: !!d.active, password: d.password || undefined },
+        {
+          ...d,
+          role: d.role || p?.role || "cashier",
+          active: p ? (p.id === user.id ? true : !!d.active) : true,
+          password: d.password || undefined,
+        },
         p ? "PATCH" : "POST",
       );
       reload();
@@ -643,7 +648,7 @@ export function Team() {
   return p !== undefined ? (
     <>
       <Head
-        title={p ? p.login : t("New cashier", "નવો કેશિયર")}
+        title={p ? p.mobile : t("New user", "નવો વપરાશકર્તા")}
         back={() => edit(undefined)}
       />
       <form onSubmit={submit} className="panel stack">
@@ -653,14 +658,27 @@ export function Team() {
           defaultValue={p?.name}
           required
         />
-        {!p && (
-          <Field
-            title={t("Username", "વપરાશકર્તાનું નામ")}
-            name="login"
-            required
-            pattern="[A-Za-z0-9._\-]{2,40}"
-          />
-        )}
+        <Field
+          title={t("Mobile number", "મોબાઇલ નંબર")}
+          name="mobile"
+          type="tel"
+          inputMode="numeric"
+          defaultValue={p?.mobile}
+          required
+          pattern="(\+?91[ -]?)?[0-9]{5}[ -]?[0-9]{5}"
+          placeholder="9876543210"
+        />
+        <label>
+          {t("Role", "ભૂમિકા")}
+          <select
+            name="role"
+            defaultValue={p?.role || "cashier"}
+            disabled={p?.id === user.id}
+          >
+            <option value="cashier">{t("Cashier", "કેશિયર")}</option>
+            <option value="owner">{t("Owner", "માલિક")}</option>
+          </select>
+        </label>
         <Field
           type="password"
           title={
@@ -674,7 +692,7 @@ export function Team() {
           required={!p}
           placeholder={t("At least 8 characters", "ઓછામાં ઓછા 8 અક્ષર")}
         />
-        {p && (
+        {p && p.id !== user.id && (
           <label className="check">
             <input name="active" type="checkbox" defaultChecked={p.active} />
             {t("Allow login", "લૉગિનની પરવાનગી")}
@@ -692,7 +710,7 @@ export function Team() {
         action={
           <button className="accent" onClick={() => edit(null)}>
             <Plus size={17} />
-            {t("Add cashier", "કેશિયર ઉમેરો")}
+            {t("Add user", "વપરાશકર્તા ઉમેરો")}
           </button>
         }
       />
@@ -702,20 +720,19 @@ export function Team() {
             <button
               key={a.id}
               className="flat list"
-              disabled={a.role === "owner"}
               onClick={() => edit(a)}
             >
               <UserRound />
               <div className="grow">
                 <b>{a.name}</b>
-                <small>{a.login}</small>
+                <small>{a.mobile}</small>
               </div>
-              {a.role === "owner"
-                ? t("Owner", "માલિક")
-                : a.active
-                  ? t("Cashier", "કેશિયર")
-                  : t("Disabled", "બંધ")}
-              {a.role !== "owner" && <ChevronRight size={16} />}
+              {a.active
+                ? a.role === "owner"
+                  ? t("Owner", "માલિક")
+                  : t("Cashier", "કેશિયર")
+                : t("Disabled", "બંધ")}
+              <ChevronRight size={16} />
             </button>
           ))}
       </div>

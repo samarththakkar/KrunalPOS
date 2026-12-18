@@ -1,7 +1,7 @@
 export type User = {
   id: string;
   name: string;
-  login: string;
+  mobile: string;
   role: "owner" | "cashier";
   active: boolean;
 };

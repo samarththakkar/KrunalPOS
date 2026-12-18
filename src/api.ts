@@ -35,8 +35,8 @@ export function errorText(e: unknown, t: Translate) {
   const m = e instanceof Error ? e.message : "";
   const message: Record<string, string> = {
     LOGIN: t(
-      "Check your username and password.",
-      "વપરાશકર્તાનું નામ અને પાસવર્ડ તપાસો.",
+      "Check your mobile number and password.",
+      "મોબાઇલ નંબર અને પાસવર્ડ તપાસો.",
     ),
     CONFIG: t(
       "Set the HTTPS shop address before building the phone app.",
@@ -58,8 +58,8 @@ export function errorText(e: unknown, t: Translate) {
     ),
     AMOUNT: t("Invalid bill amount.", "બિલની રકમ તપાસો."),
     DUPLICATE: t(
-      "That code or username is already in use.",
-      "કોડ કે વપરાશકર્તાનું નામ પહેલેથી છે.",
+      "That code or mobile number is already in use.",
+      "કોડ કે મોબાઇલ નંબર પહેલેથી છે.",
     ),
     LIMIT: t(
       "Please wait a minute before retrying.",

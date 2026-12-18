@@ -75,7 +75,7 @@ function App() {
         first(false);
       }
       const v = await api("login", {
-        login: data.login,
+        mobile: data.mobile,
         password: data.password,
       });
       session(v.token);
@@ -138,8 +138,8 @@ function App() {
                       "આ કમ્પ્યુટર પર પ્રથમ કાઉન્ટર સેટ કરો.",
                     )
                   : t(
-                      "Use your owner or cashier login.",
-                      "માલિક અથવા કેશિયર તરીકે લૉગિન કરો.",
+                      "Use your mobile number and password.",
+                      "તમારા મોબાઇલ નંબર અને પાસવર્ડથી લૉગિન કરો.",
                     )}
               </p>
             </div>
@@ -151,12 +151,14 @@ function App() {
               />
             )}
             <Field
-              title={t("Username", "વપરાશકર્તાનું નામ")}
-              name="login"
+              title={t("Mobile number", "મોબાઇલ નંબર")}
+              name="mobile"
+              type="tel"
+              inputMode="numeric"
               required
-              pattern="[A-Za-z0-9._\-]{2,40}"
-              autoComplete="username"
-              placeholder={setup ? "owner" : ""}
+              pattern="(\+?91[ -]?)?[0-9]{5}[ -]?[0-9]{5}"
+              autoComplete="tel"
+              placeholder="9876543210"
             />
             <Field
               title={t("Password", "પાસવર્ડ")}

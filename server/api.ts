@@ -35,12 +35,16 @@ export class Fail extends Error {
 }
 const str = z.string().trim().min(1).max(90),
   optional = z.string().trim().max(80).default("");
+const mobile = z
+  .string()
+  .trim()
+  .transform((s) =>
+    s.replace(/[\s-]+/g, "").replace(/^(?:\+91|91)(?=\d{10}$)/, ""),
+  )
+  .refine((s) => /^\d{10}$/.test(s), "MOBILE");
+const role = z.enum(["owner", "cashier"]);
 const credentials = z.object({
-  login: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9._-]{2,40}$/),
+  mobile,
   password: z.string().min(8).max(120),
 });
 const account = credentials.extend({ name: str });
@@ -78,7 +82,7 @@ const order = z.object({
   online: value,
   name: z.string().trim().max(90),
 });
-const fields = "id,login,name,role,active";
+const fields = "id,mobile,name,role,active";
 const cols =
   'no,op,uid as "staffId",staff,date,items,total::float8,cash::float8,online::float8,name';
 const token = (req: Request) =>
@@ -205,8 +209,8 @@ export function appFor(db: DB) {
     const password = await hash(p.password);
     await db.tx(async (q) => {
       await q(
-        "insert into users(name,login,password,role) values($1,$2,$3,'owner')",
-        [p.name, p.login, password],
+        "insert into users(name,mobile,password,role) values($1,$2,$3,'owner')",
+        [p.name, p.mobile, password],
       );
       if (p.demo)
         for (const [i, [en, gu, b, k]] of sample.entries())
@@ -229,10 +233,10 @@ export function appFor(db: DB) {
     res.json({ ok: true });
   });
   api.post("/login", limit, async (req, res) => {
-    const { login, password } = credentials.parse(req.body);
+    const { mobile: num, password } = credentials.parse(req.body);
     const [row] = await db.query(
-      "select " + fields + ",password from users where login=$1 and active",
-      [login],
+      "select " + fields + ",password from users where mobile=$1 and active",
+      [num],
     );
     const key = await hash(password, row?.password.split(":")[0]);
     if (!row || !timingSafeEqual(Buffer.from(row.password), Buffer.from(key)))
@@ -355,13 +359,13 @@ export function appFor(db: DB) {
     r.json(await db.query("select " + fields + " from users order by name")),
   );
   api.post("/users", async (req, res) => {
-    const a = account.parse(req.body);
+    const a = account.extend({ role: role.default("cashier") }).parse(req.body);
     res.json(
       (
         await db.query(
-          "insert into users(name,login,password,role) values($1,$2,$3,'cashier') returning " +
+          "insert into users(name,mobile,password,role) values($1,$2,$3,$4) returning " +
             fields,
-          [a.name, a.login, await hash(a.password)],
+          [a.name, a.mobile, await hash(a.password), a.role],
         )
       )[0],
     );
@@ -372,17 +376,40 @@ export function appFor(db: DB) {
       .object({
         active: z.boolean(),
         name: str,
+        mobile: mobile.optional(),
+        role: role.optional(),
         password: credentials.shape.password.optional(),
       })
       .parse(req.body);
     const pw = data.password ? await hash(data.password) : null;
     await db.tx(async (q) => {
-      const rows = await q(
-        "update users set active=$2,name=$3,password=coalesce($4,password) where id=$1 and role='cashier' returning id",
-        [id, data.active, data.name, pw],
+      const [existing] = await q<{ role: "owner" | "cashier"; active: boolean }>(
+        "select role,active from users where id=$1 for update",
+        [id],
       );
-      if (!rows.length) throw new Fail(404, "MISSING");
-      if (!data.active || pw)
+      if (!existing) throw new Fail(404, "MISSING");
+      const nextRole = data.role ?? existing.role;
+      if (
+        id === res.locals.user.id &&
+        (!data.active || nextRole !== "owner")
+      )
+        throw new Fail(400, "INVALID");
+      if (
+        existing.role === "owner" &&
+        existing.active &&
+        (!data.active || nextRole !== "owner")
+      ) {
+        const [{ c }] = await q<{ c: number }>(
+          "select count(*)::int as c from users where role='owner' and active and id<>$1",
+          [id],
+        );
+        if (!c) throw new Fail(400, "INVALID");
+      }
+      await q(
+        "update users set active=$2,name=$3,mobile=coalesce($4,mobile),role=$5,password=coalesce($6,password) where id=$1",
+        [id, data.active, data.name, data.mobile ?? null, nextRole, pw],
+      );
+      if (!data.active || pw || nextRole !== existing.role)
         await q("delete from sessions where uid=$1", [id]);
     });
     res.json({ ok: true });

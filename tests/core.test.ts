@@ -75,17 +75,26 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   }
   const acct = {
     name: "Owner",
-    login: "owner",
+    mobile: "9876543210",
     password: "some-test-password",
     demo: true,
   };
   await req("setup", acct);
   await req("setup", acct, "", 403);
   const a = (await req("login", acct)).token;
-  const who = { ...acct, login: "worker", name: "કેશિયર" };
+  const who = { ...acct, mobile: "+91 98765 43211", name: "કેશિયર", role: "cashier" };
   const user = await req("users", who, a);
   assert.match(user.id, /^usr_\d+$/);
-  const k = (await req("login", who)).token;
+  assert.equal(user.mobile, "9876543211");
+  assert.equal(user.role, "cashier");
+  const coOwner = await req(
+    "users",
+    { ...acct, mobile: "9876543212", name: "Co-Owner", role: "owner" },
+    a,
+  );
+  assert.equal(coOwner.role, "owner");
+  const k = (await req("login", { mobile: "9876543211", password: acct.password })).token;
+  await req("users", { ...acct, mobile: "9876543213", role: "cashier" }, k, 403);
   await req("printer/configure", { host: "192.168.1.55", check: true }, k, 403);
   await req("printer/configure", { host: "127.0.0.1", check: true }, a, 400);
   await req("printer/configure", { host: "192.168.1.55", check: true }, a);
@@ -132,6 +141,8 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
     assert.ok(
       (await req(range + "&format=" + format, undefined, a)).byteLength > 50,
     );
+  await req("users/" + coOwner.id, { ...coOwner, active: false }, a, 200, "PATCH");
+  await req("users/usr_1", { name: "Owner", active: false, role: "owner" }, a, 400, "PATCH");
   await req("users/" + user.id, { ...user, active: false }, a, 200, "PATCH");
   await req("products", undefined, k, 401);
 });
@@ -193,7 +204,7 @@ test("local database reopens with saved receipt intact", async () => {
   let db = await connect("", dir);
   try {
     const [{ id: uid }] = await db.query<{ id: string }>(
-      "insert into users(login,name,role,password) values('tester','Tester','owner','test') returning id",
+      "insert into users(mobile,name,role,password) values('9876543299','Tester','owner','test') returning id",
     );
     const op = "op_reopen0001";
     await db.query(
