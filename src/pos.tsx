@@ -44,6 +44,7 @@ export function POS({ visible }: { visible: boolean }) {
     [step, checkout] = useState(false),
     [mode, pay] = useState(0),
     [cash, inCash] = useState(""),
+    [online, inOnline] = useState(""),
     [name, payer] = useState(""),
     [msg, err] = useState(""),
     [busy, wait] = useState(false),
@@ -57,11 +58,37 @@ export function POS({ visible }: { visible: boolean }) {
   const unitName = (u: string) =>
     u === "bag" ? t("Bag", "થેલી") : t("kg", "કિલો");
   const tender = mode === 0 ? total : mode === 1 ? 0 : parseDecimal(cash);
+  const onlineAmt =
+    mode === 0 ? 0 : mode === 1 ? total : parseDecimal(online);
   const paid =
     Number.isFinite(tender) &&
+    Number.isFinite(onlineAmt) &&
     tender >= 0 &&
-    tender <= total &&
-    (mode !== 2 || (tender > 0 && tender < total));
+    onlineAmt >= 0 &&
+    tender + onlineAmt === total &&
+    (mode !== 2 || (tender > 0 && onlineAmt > 0));
+  function setCashSplit(v: string) {
+    inCash(v);
+    if (!v.trim()) {
+      inOnline("");
+      return;
+    }
+    const c = parseDecimal(v);
+    inOnline(
+      Number.isFinite(c) && c > 0 && c < total ? String((total - c) / 100) : "",
+    );
+  }
+  function setOnlineSplit(v: string) {
+    inOnline(v);
+    if (!v.trim()) {
+      inCash("");
+      return;
+    }
+    const o = parseDecimal(v);
+    inCash(
+      Number.isFinite(o) && o > 0 && o < total ? String((total - o) / 100) : "",
+    );
+  }
   const changed = cart.some(
     (l) => !active.some((v) => v.id === l.id && v[l.unit] === l.standard),
   );
@@ -81,6 +108,10 @@ export function POS({ visible }: { visible: boolean }) {
     (unit !== "bag" || proposed.qty % 1000 === 0) &&
     amount(proposed) > 0;
   const index = cart.findIndex((l) => l.id === p?.id && l.unit === unit);
+  useEffect(() => {
+    inCash("");
+    inOnline("");
+  }, [total]);
   useEffect(() => {
     if (visible)
       api<Bill | null>("last")
@@ -188,6 +219,7 @@ export function POS({ visible }: { visible: boolean }) {
       pay(0);
       payer("");
       inCash("");
+      inOnline("");
       latest(bill);
       show(bill);
     } catch (e) {
@@ -347,19 +379,29 @@ export function POS({ visible }: { visible: boolean }) {
               ))}
             </div>
             {mode === 2 && (
-              <Field
-                title={t("Cash received (₹)", "રોકડ રકમ (₹)")}
-                inputMode="decimal"
-                value={cash}
-                onChange={(e) => inCash(e.target.value)}
-              />
+              <div className="grid2">
+                <Field
+                  title={t("Cash received (₹)", "રોકડ રકમ (₹)")}
+                  inputMode="decimal"
+                  value={cash}
+                  onChange={(e) => setCashSplit(e.target.value)}
+                />
+                <Field
+                  title={t("Online amount (₹)", "ઓનલાઇન રકમ (₹)")}
+                  inputMode="decimal"
+                  value={online}
+                  onChange={(e) => setOnlineSplit(e.target.value)}
+                />
+              </div>
             )}
             {mode !== 0 && (
               <>
-                <div className="row between">
-                  <b>{t("Online amount", "ઓનલાઇન રકમ")}</b>
-                  <h2>{paid ? money(total - tender) : "—"}</h2>
-                </div>
+                {mode === 1 && (
+                  <div className="row between">
+                    <b>{t("Online amount", "ઓનલાઇન રકમ")}</b>
+                    <h2>{money(total)}</h2>
+                  </div>
+                )}
                 <label>
                   {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
                   <input
@@ -391,8 +433,8 @@ export function POS({ visible }: { visible: boolean }) {
             {!paid && (
               <small>
                 {t(
-                  "Cash must be between zero and the total.",
-                  "રોકડ રકમ શૂન્ય કરતાં વધુ અને કુલ કરતાં ઓછી હોવી જોઈએ.",
+                  "Enter cash or online amount (both must be greater than zero).",
+                  "રોકડ કે ઓનલાઇન રકમ લખો (બંને શૂન્ય કરતાં વધુ હોવી જોઈએ).",
                 )}
               </small>
             )}

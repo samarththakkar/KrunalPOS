@@ -63,7 +63,10 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await shoot("billing");
   await btn("ચુકવણી કરો").click();
   await btn("મિશ્ર").click();
+  await p.getByLabel("ઓનલાઇન રકમ").fill("500");
+  await expect(p.getByLabel("રોકડ રકમ")).toHaveValue("2490");
   await p.getByLabel("રોકડ રકમ").fill("2000");
+  await expect(p.getByLabel("ઓનલાઇન રકમ")).toHaveValue("990");
   const name = p.getByLabel("ઓનલાઇન ચૂકવનારનું નામ");
   await name.fill("Rameshbhai Patel");
   await name.press("Enter");
