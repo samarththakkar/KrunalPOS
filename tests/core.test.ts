@@ -131,6 +131,12 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   assert.equal(b.items[0].standard, p.kg);
   await req("bills", { ...order, name: "જય" }, k, 409);
   await req("products", { ...p, kg: 4500 }, a);
+  const autoProduct = await req(
+    "products",
+    { en: "Amul Gold", gu: "અમૂલ ગોલ્ડ", bag: 150000, kg: 3200, active: true },
+    a,
+  );
+  assert.equal(autoProduct.code, "013");
   await req("bills", { ...order, op: "op_test000002" }, k, 409);
   assert.equal((await req("bills", order, k)).items[0].standard, p.kg);
   assert.equal((await req("last", undefined, k)).no, b.no);

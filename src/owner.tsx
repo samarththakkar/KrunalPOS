@@ -26,6 +26,7 @@ import {
   find,
 } from "./ui";
 import { api, errorText, native, dayLabel } from "./api";
+import { transliterate } from "./names";
 import {
   type Product,
   type User,
@@ -514,16 +515,28 @@ export function Products() {
   );
 }
 function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
-  const { t, refresh, notice } = useShop();
+  const { t, products, refresh, notice } = useShop();
   const [busy, wait] = useState(false);
+  const [en, setEn] = useState(p?.en || "");
+  const [guName, setGuName] = useState(p?.gu || "");
+  const [guEdited, setGuEdited] = useState(Boolean(p));
+  const nextCode = String(
+    products.reduce(
+      (m, x) => (/^\d+$/.test(x.code) ? Math.max(m, Number(x.code)) : m),
+      0,
+    ) + 1,
+  ).padStart(3, "0");
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
+    const guValue = guName.trim() || transliterate(en);
     wait(true);
     try {
       await api("products", {
         id: p?.id,
-        ...data,
+        code: p ? p.code : "",
+        en: en.trim(),
+        gu: guValue,
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
         kg: parseDecimal(String(data.kg)),
@@ -542,30 +555,53 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
       <Head title={t("Product details", "વસ્તુની વિગતો")} back={close} />
       <form className="panel stack" onSubmit={save}>
         <div className="grid2">
-          {(
-            [
-              ["code", t("Code", "કોડ")],
-              ["gu", "ગુજરાતી નામ"],
-              ["en", t("English name", "અંગ્રેજી નામ")],
-              ["bag", t("Bag rate ₹", "થેલી ભાવ ₹")],
-              ["kg", t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")],
-            ] as [keyof Product, string][]
-          ).map(([k, label], i) => (
-            <Field
-              key={k}
-              title={label}
-              name={k}
-              maxLength={80}
-              required
-              defaultValue={
-                !p
-                  ? ""
-                  : i === 3 || i === 4
-                    ? Number(p[k]) / 100
-                    : String(p[k])
-              }
-            />
-          ))}
+          <Field
+            title={t("Code (auto)", "કોડ (ઓટો)")}
+            name="code"
+            value={p ? p.code : nextCode}
+            readOnly
+          />
+          <Field
+            title={t("English name", "અંગ્રેજી નામ")}
+            name="en"
+            maxLength={80}
+            required
+            autoFocus={!p}
+            value={en}
+            onChange={(e) => {
+              const v = e.target.value;
+              setEn(v);
+              if (!guEdited) setGuName(transliterate(v));
+            }}
+          />
+          <Field
+            title="ગુજરાતી નામ"
+            name="gu"
+            maxLength={80}
+            required
+            value={guName}
+            onChange={(e) => {
+              const v = e.target.value;
+              setGuName(v);
+              setGuEdited(v.length > 0);
+            }}
+          />
+          <Field
+            title={t("Bag rate ₹", "થેલી ભાવ ₹")}
+            name="bag"
+            inputMode="decimal"
+            maxLength={80}
+            required
+            defaultValue={p ? String(p.bag / 100) : ""}
+          />
+          <Field
+            title={t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")}
+            name="kg"
+            inputMode="decimal"
+            maxLength={80}
+            required
+            defaultValue={p ? String(p.kg / 100) : ""}
+          />
         </div>
         <label className="check">
           <input

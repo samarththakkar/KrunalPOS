@@ -74,7 +74,13 @@ const credentials = z.object({
 const account = credentials.extend({ name: str });
 const positive = z.number().int().positive().max(100000000);
 const product = z.object({
-  code: str.transform((s) => s.toUpperCase()),
+  code: z
+    .string()
+    .trim()
+    .max(90)
+    .transform((s) => s.toUpperCase())
+    .optional()
+    .default(""),
   gu: str,
   en: str,
   bag: positive,
@@ -112,10 +118,17 @@ async function write(
   id: string | undefined,
   p: z.infer<typeof product>,
 ) {
-  const vals = [p.code, p.en, p.gu, p.bag, p.kg, p.active];
+  let code = p.code;
+  if (!id && !code) {
+    const [{ n }] = await q<{ n: number }>(
+      "select coalesce(max(code::int), 0) + 1 as n from products where code ~ '^[0-9]+$'",
+    );
+    code = String(n).padStart(3, "0");
+  }
+  const vals = [code, p.en, p.gu, p.bag, p.kg, p.active];
   const [row] = await q<Product>(
     id
-      ? "update products set code=$2,en=$3,gu=$4,bag=$5,kg=$6,active=$7 where id=$1 returning *"
+      ? "update products set code=coalesce(nullif($2,''),code),en=$3,gu=$4,bag=$5,kg=$6,active=$7 where id=$1 returning *"
       : "insert into products(code,en,gu,bag,kg,active) values($1,$2,$3,$4,$5,$6) returning *",
     id ? [id, ...vals] : vals,
   );
