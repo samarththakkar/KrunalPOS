@@ -132,7 +132,8 @@ export function Receipt({ bill, back }: { bill: Bill; back: () => void }) {
   return <Output bill={bill} back={back} />;
 }
 function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
-  const { t, go } = useShop();
+  const { user, t, go } = useShop();
+  const owner = user.role === "owner";
   const [cfg, config] = useState(read),
     [status, set] = useState(""),
     [busy, lock] = useState(false),
@@ -146,7 +147,8 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
     [draft, ip] = useState(""),
     [check, tick] = useState(false),
     [preflight, checked] = useState(false);
-  const dirty = draft !== bridge || check !== preflight;
+  const route = owner ? cfg.route : bridge ? "bridge" : cfg.route;
+  const dirty = owner && (draft !== bridge || check !== preflight);
   async function configure() {
     lock(true);
     try {
@@ -189,14 +191,14 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
     localStorage.printer = JSON.stringify(next);
   }
   const ok =
-    cfg.route === "system" ||
-    (cfg.route === "bridge" && !!bridge && !dirty) ||
-    (cfg.route === "lan" && privateHost(cfg.host)) ||
-    (cfg.route === "bt" && !!cfg.address);
+    route === "system" ||
+    (route === "bridge" && !!bridge && !dirty) ||
+    (route === "lan" && privateHost(cfg.host)) ||
+    (route === "bt" && !!cfg.address);
   const printTest = settings;
   const paper = printTest ? undefined : bill;
-  async function run(probe = false) {
-    if (printing || !ok) return;
+  async function run(probe = false, overrideRoute = route) {
+    if (printing || (!overrideRoute && !ok)) return;
     if (!probe && paper && localStorage.getItem(key) && !confirm) {
       ask(true);
       return;
@@ -215,7 +217,7 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
       }
     }
     try {
-      if (cfg.route === "system") {
+      if (overrideRoute === "system") {
         await document.fonts.ready;
         mark();
         if (native) s = (await Thermal.system()).status;
@@ -227,7 +229,7 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
         const bits = probe ? undefined : await raster(paper, cfg.width);
         if (!alive.current) return;
         if (!probe) mark();
-        if (cfg.route === "bridge") {
+        if (overrideRoute === "bridge") {
           s = (
             await api("printer/", {
               bits: bits ? base64(bits) : undefined,
@@ -238,8 +240,8 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
         } else {
           s = (
             await Thermal.send({
-              host: cfg.route === "bt" ? cfg.address : cfg.host,
-              bt: cfg.route === "bt",
+              host: overrideRoute === "bt" ? cfg.address : cfg.host,
+              bt: overrideRoute === "bt",
               data: bits ? base64(esc(bits, cfg.width, cfg.cut)) : undefined,
             })
           ).status;
@@ -268,12 +270,37 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
       printing = false;
     }
   }
+  async function checkCashierPrinter() {
+    if (busy) return;
+    if (route !== "system") {
+      await run(true, route);
+      return;
+    }
+    lock(true);
+    set("");
+    try {
+      const s = await api("printer");
+      host(s.host);
+      if (s.host) {
+        lock(false);
+        await run(true, "bridge");
+        return;
+      }
+      set("UNCONFIGURED");
+    } catch {
+      set("UNREACHABLE");
+    } finally {
+      lock(false);
+    }
+  }
   return (
     <>
       <Head
         title={
           settings
-            ? t("Printer setup", "પ્રિન્ટર સેટિંગ")
+            ? owner
+              ? t("Printer setup", "પ્રિન્ટર સેટિંગ")
+              : t("Printer check", "પ્રિન્ટર તપાસ")
             : t("Saved bill", "સાચવેલું બિલ") + " #" + bill?.no
         }
         back={
@@ -288,7 +315,8 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
       <div className="split print-layout">
         <div className="panel stack">
           {settings ? (
-            <>
+            owner ? (
+              <>
               <h2>{t("Connection", "કનેક્શન")}</h2>
               <label>
                 {t("Print using", "પ્રિન્ટ કરવાની રીત")}
@@ -461,6 +489,30 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
                 </small>
               )}
             </>
+            ) : (
+              <>
+                <h2>{t("Connection", "કનેક્શન")}</h2>
+                <p>
+                  {bridge
+                    ? bridge + " · TCP 9100"
+                    : route === "lan" && cfg.host
+                      ? cfg.host + " · TCP 9100"
+                      : route === "bt" && cfg.address
+                        ? cfg.address
+                        : result("UNCONFIGURED", t)}
+                </p>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={checkCashierPrinter}
+                >
+                  <Cable size={18} />
+                  {busy
+                    ? t("Please wait…", "રાહ જુઓ…")
+                    : t("Check connection", "કનેક્શન તપાસો")}
+                </button>
+              </>
+            )
           ) : (
             <>
               <div className="row">
@@ -477,17 +529,19 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
                   </small>
                 </div>
               </div>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  show(true);
-                  set("");
-                  ask(false);
-                }}
-              >
-                <Settings2 size={17} />
-                {options[cfg.route]}
-              </button>
+              {owner && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    show(true);
+                    set("");
+                    ask(false);
+                  }}
+                >
+                  <Settings2 size={17} />
+                  {options[route]}
+                </button>
+              )}
             </>
           )}
           {confirm ? (
@@ -508,20 +562,22 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
               </div>
             </>
           ) : (
-            <button
-              className="accent"
-              disabled={!ok || busy}
-              onClick={() => run()}
-            >
-              <Printer size={18} />
-              {busy
-                ? t("Please wait…", "રાહ જુઓ…")
-                : settings
-                  ? t("Print test receipt", "પરીક્ષણ પ્રિન્ટ કરો")
-                  : attempt
-                    ? t("Reprint", "ફરી પ્રિન્ટ કરો")
-                    : t("Print bill", "બિલ પ્રિન્ટ કરો")}
-            </button>
+            (!settings || owner) && (
+              <button
+                className="accent"
+                disabled={!ok || busy}
+                onClick={() => run()}
+              >
+                <Printer size={18} />
+                {busy
+                  ? t("Please wait…", "રાહ જુઓ…")
+                  : settings
+                    ? t("Print test receipt", "પરીક્ષણ પ્રિન્ટ કરો")
+                    : attempt
+                      ? t("Reprint", "ફરી પ્રિન્ટ કરો")
+                      : t("Print bill", "બિલ પ્રિન્ટ કરો")}
+              </button>
+            )
           )}
           {(status || (!settings && attempt)) && (
             <p className="info" role="status">

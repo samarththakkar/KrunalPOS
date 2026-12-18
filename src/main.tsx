@@ -248,6 +248,14 @@ function Shop({
     };
   }, []);
   useEffect(() => {
+    if (!leaving) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") ask(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leaving]);
+  useEffect(() => {
     document.documentElement.lang = gu ? "gu" : "en";
   }, [gu]);
   function go(v: Screen) {
@@ -348,22 +356,6 @@ function Shop({
             </button>
           </div>
           <div className="content">
-            {leaving && (
-              <div className="panel row between wrap">
-                <b>
-                  {t(
-                    "Sign out? Unsaved edits will close.",
-                    "બહાર નીકળવું છે? ન સાચવેલા ફેરફારો બંધ થશે.",
-                  )}
-                </b>
-                <button onClick={() => ask(false)}>
-                  {t("Stay", "રદ કરો")}
-                </button>
-                <button className="primary" onClick={loginOut}>
-                  {t("Sign out", "બહાર નીકળો")}
-                </button>
-              </div>
-            )}
             {offline && (
               <div className="error">
                 {t(
@@ -397,6 +389,34 @@ function Shop({
           </div>
         </main>
       </div>
+      {leaving && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) ask(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="signout-title"
+            className="panel stack modal"
+          >
+            <h2 id="signout-title">{t("Sign out?", "બહાર નીકળવું છે?")}</h2>
+            <p>
+              {t("Unsaved edits will close.", "ન સાચવેલા ફેરફારો બંધ થશે.")}
+            </p>
+            <div className="row between">
+              <button onClick={() => ask(false)}>
+                {t("Stay", "રદ કરો")}
+              </button>
+              <button className="primary" onClick={loginOut}>
+                {t("Sign out", "બહાર નીકળો")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Context.Provider>
   );
 }

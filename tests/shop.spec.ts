@@ -36,7 +36,8 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await owner.getByRole("button", { name: "Sign in" }).click();
   await expect(owner.getByText("Sales overview")).toBeVisible();
   await p.getByRole("button", { name: "Sign out" }).first().click();
-  await p.getByText("Sign out", { exact: true }).click();
+  await expect(p.getByRole("dialog")).toBeVisible();
+  await p.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
   await p.getByLabel("Mobile number").fill("9876543211");
   await p.getByLabel("Password").fill(pass);
   await btn("Sign in").click();
@@ -99,18 +100,17 @@ test("create staff, bill, recover payment, print, audit and export", async ({
     await r.fulfill({ json: { status: data ? "UNCERTAIN" : "CONNECTED" } });
   });
   await btn("પ્રિન્ટર").click();
-  await p.locator("select").first().selectOption("bridge");
+  await expect(p.locator("select")).toHaveCount(0);
+  await expect(btn("પરીક્ષણ પ્રિન્ટ કરો")).toHaveCount(0);
   await btn("કનેક્શન તપાસો").click();
   await expect(p.getByRole("status")).toContainText("કનેક્શન થયું");
-  await btn("પરીક્ષણ પ્રિન્ટ કરો").click();
-  await expect(p.getByRole("status")).toContainText("ખાતરી નથી");
-  expect(data.length).toBeGreaterThan(1000);
   await shoot("printer");
   await btn("બિલિંગ").click();
   await p.getByRole("button", { name: /છેલ્લું બિલ/ }).click();
   await btn("ફરી પ્રિન્ટ કરો").click();
   await btn("નકલ મોકલો").click();
   await expect(p.getByRole("status")).toContainText("ખાતરી નથી");
+  expect(data.length).toBeGreaterThan(1000);
   const proof = await p.evaluate((encoded) => {
     const bytes = atob(encoded),
       c = document.createElement("canvas");
