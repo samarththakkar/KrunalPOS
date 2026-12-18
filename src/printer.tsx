@@ -312,7 +312,7 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
             : back
         }
       />
-      <div className="split print-layout">
+      <div className={settings ? "stack" : "split print-layout"}>
         <div className="panel stack">
           {settings ? (
             owner ? (
@@ -595,9 +595,11 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
             </button>
           )}
         </div>
-        <div className="receipt-background">
-          <Paper bill={paper} />
-        </div>
+        {!settings && (
+          <div className="receipt-background">
+            <Paper bill={paper} />
+          </div>
+        )}
       </div>
       {createPortal(
         <div
