@@ -141,7 +141,8 @@ select {
 input[type="search"]::-webkit-search-cancel-button {
   display: none;
 }
-label {
+label,
+.field {
   display: grid;
   gap: 6px;
   color: #465978;
@@ -803,12 +804,19 @@ button.flat.list {
     padding-bottom: calc(98px + env(safe-area-inset-bottom));
   }
   .auth {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 100dvh;
+    padding: calc(20px + env(safe-area-inset-top)) 16px
+      calc(20px + env(safe-area-inset-bottom));
     background: var(--bg);
   }
   .authform {
-    margin: auto;
-    padding: calc(30px + env(safe-area-inset-top)) 20px;
+    width: min(100%, 440px);
+    margin: 0 auto;
+    padding: 0;
   }
   .authform form {
     background: white;
@@ -818,6 +826,7 @@ button.flat.list {
   }
   .authform > .row {
     justify-content: space-between;
+    margin-bottom: 20px;
   }
   .authform .brand {
     display: flex;
@@ -995,6 +1004,27 @@ button.flat.list {
   .tabs button {
     padding-inline: 2px;
   }
+}
+.password-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 12px;
+  padding-right: 4px;
+}
+.password-wrap:focus-within {
+  outline: 3px solid #668fd054;
+  border-color: #5f80b5;
+}
+.password-wrap input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  flex: 1;
+}
+.password-wrap button {
+  color: var(--muted);
 }
 .modal-backdrop {
   position: fixed;

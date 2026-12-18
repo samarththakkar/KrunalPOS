@@ -16,7 +16,13 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await p.goto("/");
   await p.getByLabel("Owner name").fill("Samarth");
   await p.getByLabel("Mobile number").fill("9876543210");
-  await p.getByLabel("Password").fill(pass);
+  const pwInput = p.getByLabel("Password");
+  await pwInput.fill(pass);
+  await expect(pwInput).toHaveAttribute("type", "password");
+  await p.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(pwInput).toHaveAttribute("type", "text");
+  await p.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(pwInput).toHaveAttribute("type", "password");
   await p.getByRole("checkbox").check();
   await btn("Create account").click();
   await btn("Team").click();

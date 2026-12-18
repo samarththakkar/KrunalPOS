@@ -2,10 +2,11 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useState,
   type ReactNode,
 } from "react";
-import { ArrowLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Eye, EyeOff, Search, X } from "lucide-react";
 import { api, type Translate, errorText } from "./api";
 import type { Bill, Product, User } from "./model";
 export type Screen =
@@ -77,13 +78,42 @@ export function SearchBox({
 }
 export function Field({
   title,
+  type,
   ...attrs
 }: React.InputHTMLAttributes<HTMLInputElement> & { title: string }) {
+  const [shown, show] = useState(false);
+  const id = useId();
+  const shop = useShop();
+  if (type !== "password")
+    return (
+      <label>
+        {title}
+        <input {...attrs} type={type} />
+      </label>
+    );
   return (
-    <label>
-      {title}
-      <input {...attrs} />
-    </label>
+    <div className="field">
+      <label htmlFor={attrs.id || id}>{title}</label>
+      <div className="password-wrap">
+        <input
+          {...attrs}
+          id={attrs.id || id}
+          type={shown ? "text" : "password"}
+        />
+        <button
+          type="button"
+          className="plain"
+          aria-label={
+            shown
+              ? (shop?.t("Hide", "છુપાવો") ?? "Hide")
+              : (shop?.t("Show", "બતાવો") ?? "Show")
+          }
+          onClick={() => show((v) => !v)}
+        >
+          {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
   );
 }
 export function Blank({ children }: { children: ReactNode }) {
