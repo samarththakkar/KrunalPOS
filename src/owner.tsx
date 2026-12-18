@@ -1,0 +1,724 @@
+import { useState, type FormEvent } from "react";
+import {
+  ArrowRight,
+  Plus,
+  Printer,
+  Package,
+  ChevronRight,
+  Download,
+  UserRound,
+  Banknote,
+  Smartphone,
+  Save,
+  ReceiptText,
+  Scale,
+  Layers,
+  RefreshCw,
+} from "lucide-react";
+import {
+  Head,
+  Field,
+  Blank,
+  SearchBox,
+  Pager,
+  useData,
+  useShop,
+  find,
+} from "./ui";
+import { api, errorText, native, dayLabel } from "./api";
+import {
+  type Product,
+  type User,
+  type Bill,
+  type Change,
+  stamp,
+  day,
+  money,
+  parseDecimal,
+} from "./model";
+export function Owner({ dashboard = false }: { dashboard?: boolean }) {
+  const { user, t, gu, go, show, notice } = useShop();
+  const [from, start] = useState(day()),
+    [to, end] = useState(day()),
+    [q, query] = useState(""),
+    [tab, select] = useState(0),
+    [page, pg] = useState(0);
+  const url = "sales?from=" + from + "&to=" + to;
+  const { data, wait, reload } = useData<Bill[]>(url);
+  const rows = (data || []).filter((b) =>
+    [
+      String(b.no),
+      b.name,
+      b.staff,
+      ...b.items.flatMap((i) => [i.gu, i.en, i.code]),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().replace(/^#/, "").toLowerCase()),
+  );
+  const cash = rows.reduce((a, b) => a + b.cash, 0),
+    online = rows.reduce((a, b) => a + b.online, 0),
+    total = cash + online;
+  const items = rows.flatMap((b) => b.items.map((i) => ({ ...i, b })));
+  const overrides = items.filter((i) => i.rate !== i.standard);
+  const unit = (s: string) =>
+    s === "bag" ? t("bags", "થેલી") : t("kg", "કિલો");
+  function group<T>(arr: T[], id: (x: T) => string) {
+    const m = new Map<string, T[]>();
+    arr.forEach((x) => {
+      const k = id(x);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(x);
+    });
+    return [...m.values()];
+  }
+  const products = group(items, (i) => i.id + i.unit),
+    staff = group(rows, (b) => b.staffId);
+  const paid = (b: Bill) =>
+    b.online
+      ? b.cash
+        ? t("Mixed", "મિશ્ર")
+        : t("Online", "ઓનલાઇન")
+      : t("Cash", "રોકડ");
+  const bills = rows
+    .filter((b) => tab !== 1 || b.online)
+    .map((b) => (
+      <button className="flat list" key={b.no} onClick={() => show(b)}>
+        <span className="badge">
+          {b.online ? <Smartphone /> : <Banknote />}
+        </span>
+        <div className="grow">
+          <b>
+            #{b.no} · {b.staff}
+          </b>
+          <small>
+            {dashboard ? stamp(b.date).slice(-5) : stamp(b.date)} · {paid(b)}{" "}
+            {b.name}
+          </small>
+        </div>
+        <div className="right">
+          <b>{money(tab === 1 ? b.online : b.total)}</b>
+          {!dashboard && b.cash > 0 && b.online > 0 && tab === 0 && (
+            <small>
+              {money(b.cash)} + {money(b.online)}
+            </small>
+          )}
+        </div>
+        <ChevronRight size={16} />
+      </button>
+    ));
+  const groups = [
+    bills,
+    bills,
+    overrides.map((i) => (
+      <button
+        onClick={() => show(i.b)}
+        className="flat list"
+        key={i.id + i.unit + i.b.no}
+      >
+        <div className="grow">
+          <b>
+            #{i.b.no} · {gu ? i.gu : i.en}
+          </b>
+          <small>
+            {i.b.staff} · {i.qty / 1000} {unit(i.unit)}
+          </small>
+        </div>
+        {money(i.standard)} → {money(i.rate)}
+      </button>
+    )),
+    products.map((g) => (
+      <div key={g[0].id + g[0].unit} className="list row">
+        <div className="grow">
+          <b>{gu ? g[0].gu : g[0].en}</b>
+          <small>
+            {g.reduce((a, v) => a + v.qty, 0) / 1000} {unit(g[0].unit)}
+          </small>
+        </div>
+        <b>{money(g.reduce((a, v) => a + v.amount, 0))}</b>
+      </div>
+    )),
+    staff.map((g) => (
+      <div key={g[0].staffId} className="list row">
+        <div className="grow">
+          <b>
+            {g[0].staff} · {g.length} {t("bills", "બિલ")}
+          </b>
+          <small>
+            {t("Cash", "રોકડ")} {money(g.reduce((a, v) => a + v.cash, 0))} ·{" "}
+            {t("Online", "ઓનલાઇન")} {money(g.reduce((a, v) => a + v.online, 0))}
+          </small>
+        </div>
+        <b>{money(g.reduce((a, v) => a + v.total, 0))}</b>
+      </div>
+    )),
+  ];
+  async function download(format: string) {
+    try {
+      const blob = await api<Blob>(url + "&format=" + format);
+      const filename = "Krunal-" + from + "-" + to + "." + format;
+      if (native) {
+        const files = [new File([blob], filename, { type: blob.type })];
+        if (navigator.canShare?.({ files })) await navigator.share({ files });
+        else
+          notice(
+            t(
+              "Open reports in a browser to download on this device.",
+              "ડાઉનલોડ કરવા માટે બ્રાઉઝરમાં અહેવાલ ખોલો.",
+            ),
+          );
+        return;
+      }
+      const a = document.createElement("a");
+      a.download = filename;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+    } catch (e) {
+      notice(errorText(e, t));
+    }
+  }
+  return (
+    <>
+      <Head
+        title={
+          dashboard
+            ? t("Sales overview", "વેચાણ સારાંશ")
+            : t("Sales reports", "વેચાણ અહેવાલ")
+        }
+        sub={dashboard ? dayLabel(day()) : t("Owner", "માલિક")}
+        action={
+          dashboard ? (
+            <button className="accent" onClick={() => go("pos")}>
+              <Plus size={18} />
+              {t("New bill", "નવું બિલ")}
+            </button>
+          ) : (
+            <button onClick={reload} className="icon">
+              <RefreshCw size={18} />
+            </button>
+          )
+        }
+      />
+      {!dashboard && (
+        <div className="panel stack">
+          <div className="grid2">
+            <Field
+              title={t("From", "શરૂઆત")}
+              type="date"
+              value={from}
+              onChange={(e) => {
+                start(e.target.value);
+                pg(0);
+              }}
+            />
+            <Field
+              title={t("To", "અંત")}
+              type="date"
+              value={to}
+              onChange={(e) => {
+                end(e.target.value);
+                pg(0);
+              }}
+            />
+          </div>
+          <div className="row wrap">
+            <small className="grow">
+              {t("Export full date range", "પસંદ કરેલી બધી તારીખોની નિકાસ")}
+            </small>
+            {["xlsx", "csv"].map((x) => (
+              <button key={x} disabled={!data} onClick={() => download(x)}>
+                <Download size={16} />
+                {x.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <SearchBox
+            value={q}
+            onChange={(v) => {
+              query(v);
+              pg(0);
+            }}
+            placeholder={t(
+              "Bill, payer, product or cashier",
+              "બિલ, નામ, વસ્તુ કે કેશિયર",
+            )}
+          />
+        </div>
+      )}
+      {wait || (
+        <>
+          <div className="overview">
+            <div className="hero">
+              <img src="/fields.svg" alt="" />
+              <div className="row between">
+                <span>
+                  {dashboard
+                    ? t("Today’s sales", "આજનું વેચાણ")
+                    : t("Total sales", "કુલ વેચાણ")}
+                </span>
+                {dashboard && (
+                  <button
+                    aria-label={t("Refresh", "ફરી લોડ કરો")}
+                    className="plain"
+                    onClick={reload}
+                  >
+                    <RefreshCw size={16} />
+                  </button>
+                )}
+              </div>
+              <strong>{money(total)}</strong>
+              <div className="breakdown">
+                <div>
+                  <span>
+                    <Banknote size={16} />
+                    {t("Cash", "રોકડ")}
+                  </span>
+                  <b>{money(cash)}</b>
+                </div>
+                <div>
+                  <span>
+                    <Smartphone size={15} />
+                    {t("Online", "ઓનલાઇન")}
+                  </span>
+                  <b>{money(online)}</b>
+                </div>
+              </div>
+            </div>
+            <div className="panel stats">
+              {[
+                [ReceiptText, t("Bills", "બિલ"), rows.length],
+                [
+                  Layers,
+                  t("Bags sold", "થેલી વેચાણ"),
+                  items
+                    .filter((i) => i.unit === "bag")
+                    .reduce((a, i) => a + i.qty, 0) / 1000,
+                ],
+                [
+                  Scale,
+                  t("Loose kg", "છૂટક કિલો"),
+                  items
+                    .filter((i) => i.unit === "kg")
+                    .reduce((a, i) => a + i.qty, 0) / 1000,
+                ],
+                [PencilIcon, t("Rate changes", "બદલેલા ભાવ"), overrides.length],
+              ].map(([Icon, title, n]: any) => (
+                <div key={title}>
+                  <Icon size={17} />
+                  <small>{title}</small>
+                  <b>{n}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel">
+            {dashboard ? (
+              <div className="row between">
+                <h2>{t("Recent bills", "તાજેતરનાં બિલ")}</h2>
+                <button className="link" onClick={() => go("reports")}>
+                  {t("View all", "બધાં જુઓ")} <ArrowRight size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="row wrap">
+                {[
+                  t("Bills", "બિલ"),
+                  t("Online", "ઓનલાઇન"),
+                  t("Overrides", "ભાવ ફેરફાર"),
+                  t("Products", "વસ્તુઓ"),
+                  t("Staff", "સ્ટાફ"),
+                ].map((v, i) => (
+                  <button
+                    className="small"
+                    key={i}
+                    aria-pressed={tab === i}
+                    onClick={() => {
+                      select(i);
+                      pg(0);
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+            {groups[tab].length ? (
+              groups[tab].slice(page * 15, page * 15 + (dashboard ? 5 : 15))
+            ) : (
+              <Blank>
+                <ReceiptText size={30} />
+                {t("No matching sales", "વેચાણ મળ્યું નથી")}
+              </Blank>
+            )}
+            {!dashboard && (
+              <Pager
+                n={Math.ceil(groups[tab].length / 15)}
+                page={page}
+                set={pg}
+              />
+            )}
+          </div>
+          {dashboard && (
+            <div className="grid2">
+              <button onClick={() => go("products")}>
+                <Package size={17} />
+                {t("Update rates", "ભાવ બદલો")}
+              </button>
+              <button onClick={() => go("printer")}>
+                <Printer size={17} />
+                {t("Printer setup", "પ્રિન્ટર સેટિંગ")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+import { Pencil as PencilIcon } from "lucide-react";
+export function Products() {
+  const { t, gu, products, refresh, notice } = useShop();
+  const [q, query] = useState(""),
+    [pg, page] = useState(0),
+    [editing, edit] = useState<Product | null>(),
+    [bulk, mode] = useState(false),
+    [rates, update] = useState<Record<string, string>>({}),
+    [busy, wait] = useState(false),
+    [snapshot, freeze] = useState<Product[]>([]);
+  const all = find(bulk ? snapshot : products, q);
+  const get = (p: Product, k: "bag" | "kg") =>
+    rates[p.id + k] ?? String(p[k] / 100);
+  async function save() {
+    const changed = snapshot
+      .filter((v) => rates[v.id + "bag"] != null || rates[v.id + "kg"] != null)
+      .map((p) => ({
+        ...p,
+        bag: parseDecimal(get(p, "bag")),
+        kg: parseDecimal(get(p, "kg")),
+      }));
+    if (!changed.length) return;
+    wait(true);
+    try {
+      await api("prices", changed);
+      await refresh();
+      mode(false);
+      update({});
+      notice(t("Prices saved.", "ભાવ સાચવ્યા."));
+    } catch (e) {
+      notice(errorText(e, t));
+    } finally {
+      wait(false);
+    }
+  }
+  if (editing !== undefined)
+    return <ProductForm p={editing} close={() => edit(undefined)} />;
+  return (
+    <>
+      <Head
+        title={bulk ? t("Daily rates", "દૈનિક ભાવ") : t("Products", "વસ્તુઓ")}
+        sub={String(products.length) + " " + t("products", "વસ્તુઓ")}
+        action={
+          bulk ? (
+            <button
+              onClick={() => {
+                mode(false);
+                update({});
+              }}
+            >
+              {t("Cancel", "રદ કરો")}
+            </button>
+          ) : (
+            <button className="accent" onClick={() => edit(null)}>
+              <Plus size={16} />
+              {t("Add product", "વસ્તુ ઉમેરો")}
+            </button>
+          )
+        }
+      />
+      <div className="panel stack">
+        <div className="row wrap">
+          <SearchBox
+            placeholder={t("Product name or code", "નામ કે કોડ")}
+            value={q}
+            onChange={(v) => {
+              query(v);
+              page(0);
+            }}
+          />
+          {bulk ? (
+            <button
+              className="primary"
+              disabled={busy || !Object.keys(rates).length}
+              onClick={save}
+            >
+              {t("Save rates", "ભાવ સાચવો")}
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                mode(true);
+                freeze(products);
+              }}
+            >
+              {t("Bulk prices", "સામૂહિક ભાવ")}
+            </button>
+          )}
+        </div>
+        <div>
+          {all.slice(pg * 12, pg * 12 + 12).map((p) =>
+            bulk ? (
+              <div key={p.id} className="list rategrid">
+                <b>
+                  {gu ? p.gu : p.en}
+                  <small>{p.code}</small>
+                </b>
+                {(["bag", "kg"] as const).map((k) => (
+                  <Field
+                    key={k}
+                    title={
+                      k === "bag" ? t("Bag ₹", "થેલી ₹") : t("kg ₹", "કિલો ₹")
+                    }
+                    inputMode="decimal"
+                    value={get(p, k)}
+                    onChange={(e) =>
+                      update({ ...rates, [p.id + k]: e.target.value })
+                    }
+                  />
+                ))}
+              </div>
+            ) : (
+              <button className="flat list" key={p.id} onClick={() => edit(p)}>
+                <div className="grow">
+                  <b>{gu ? p.gu : p.en}</b>
+                  <small>
+                    {p.code} · {p.weight / 1000} {t("kg", "કિલો")}{" "}
+                    {!p.active && t("• Inactive", "• બંધ")}
+                  </small>
+                </div>
+                <div className="right">
+                  {money(p.bag)}
+                  <small>
+                    {money(p.kg)} / {t("kg", "કિલો")}
+                  </small>
+                </div>
+                <ChevronRight size={17} />
+              </button>
+            ),
+          )}
+          {!all.length && (
+            <Blank>{t("No products found", "વસ્તુ મળી નથી")}</Blank>
+          )}
+        </div>
+        <Pager n={Math.ceil(all.length / 12)} page={pg} set={page} />
+      </div>
+    </>
+  );
+}
+function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
+  const { t, refresh, notice } = useShop();
+  const [busy, wait] = useState(false);
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    wait(true);
+    try {
+      await api("products", {
+        id: p?.id,
+        version: p?.version || 0,
+        ...data,
+        active: !!data.active,
+        bag: parseDecimal(String(data.bag)),
+        kg: parseDecimal(String(data.kg)),
+        weight: parseDecimal(String(data.weight), 3),
+      });
+      await refresh();
+      close();
+      notice(t("Product saved.", "વસ્તુ સાચવી."));
+    } catch (e) {
+      notice(errorText(e, t));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <Head title={t("Product details", "વસ્તુની વિગતો")} back={close} />
+      <form className="panel stack" onSubmit={save}>
+        <div className="grid2">
+          {(
+            [
+              ["code", t("Code", "કોડ")],
+              ["weight", t("Bag weight (kg)", "થેલીનું વજન (કિલો)")],
+              ["gu", "ગુજરાતી નામ"],
+              ["en", t("English name", "અંગ્રેજી નામ")],
+              ["bag", t("Bag rate ₹", "થેલી ભાવ ₹")],
+              ["kg", t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")],
+              ["brand", t("Brand", "બ્રાન્ડ")],
+              ["category", t("Category", "પ્રકાર")],
+              ["miracle", t("Miracle code", "મિરેકલ કોડ")],
+              ["hsn", "HSN"],
+            ] as [keyof Product, string][]
+          ).map(([k, label], i) => (
+            <Field
+              key={k}
+              title={label}
+              name={k}
+              maxLength={80}
+              required={i < 6}
+              defaultValue={
+                !p
+                  ? ""
+                  : i === 1
+                    ? p.weight / 1000
+                    : i === 4 || i === 5
+                      ? Number(p[k]) / 100
+                      : String(p[k])
+              }
+            />
+          ))}
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            defaultChecked={p?.active ?? true}
+            name="active"
+          />
+          {t("Available for sale", "વેચાણ માટે ચાલુ")}
+        </label>
+        <button className="primary" disabled={busy}>
+          <Save size={17} />
+          {t("Save product", "વસ્તુ સાચવો")}
+        </button>
+      </form>
+      {p && <History p={p} />}
+    </>
+  );
+}
+function History({ p }: { p: Product }) {
+  const { t } = useShop(),
+    { data, wait } = useData<Change[]>("history/" + p.id);
+  return (
+    <div className="panel">
+      <h2>{t("Rate history", "ભાવનો ઇતિહાસ")}</h2>
+      {wait ||
+        data?.map((x, i) => (
+          <div className="list row between" key={i}>
+            <div>
+              {x.staff}
+              <small>{stamp(x.date)}</small>
+            </div>
+            <b>
+              {money(x.bag)} / {money(x.kg)}
+            </b>
+          </div>
+        ))}
+    </div>
+  );
+}
+export function Team() {
+  const { t, notice } = useShop(),
+    { data, wait, reload } = useData<User[]>("users");
+  const [p, edit] = useState<User | null>(),
+    [busy, lock] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.currentTarget));
+    lock(true);
+    try {
+      await api(
+        p ? "users/" + p.id : "users",
+        { ...d, active: !!d.active, password: d.password || undefined },
+        p ? "PATCH" : "POST",
+      );
+      reload();
+      edit(undefined);
+      notice(t("Account saved.", "ખાતું સાચવ્યું."));
+    } catch (e) {
+      notice(errorText(e, t));
+    } finally {
+      lock(false);
+    }
+  }
+  return p !== undefined ? (
+    <>
+      <Head
+        title={p ? p.login : t("New cashier", "નવો કેશિયર")}
+        back={() => edit(undefined)}
+      />
+      <form onSubmit={submit} className="panel stack">
+        <Field
+          name="name"
+          title={t("Display name", "નામ")}
+          defaultValue={p?.name}
+          required
+        />
+        {!p && (
+          <Field
+            title={t("Username", "વપરાશકર્તાનું નામ")}
+            name="login"
+            required
+            pattern="[A-Za-z0-9._\-]{2,40}"
+          />
+        )}
+        <Field
+          type="password"
+          title={
+            p
+              ? t("New password (optional)", "નવો પાસવર્ડ (વૈકલ્પિક)")
+              : t("Password", "પાસવર્ડ")
+          }
+          name="password"
+          autoComplete="new-password"
+          minLength={8}
+          required={!p}
+          placeholder={t("At least 8 characters", "ઓછામાં ઓછા 8 અક્ષર")}
+        />
+        {p && (
+          <label className="check">
+            <input name="active" type="checkbox" defaultChecked={p.active} />
+            {t("Allow login", "લૉગિનની પરવાનગી")}
+          </label>
+        )}
+        <button disabled={busy} className="primary">
+          {t("Save", "સાચવો")}
+        </button>
+      </form>
+    </>
+  ) : (
+    <>
+      <Head
+        title={t("Team", "સ્ટાફ")}
+        action={
+          <button className="accent" onClick={() => edit(null)}>
+            <Plus size={17} />
+            {t("Add cashier", "કેશિયર ઉમેરો")}
+          </button>
+        }
+      />
+      <div className="panel">
+        {wait ||
+          data?.map((a) => (
+            <button
+              key={a.id}
+              className="flat list"
+              disabled={a.role === "owner"}
+              onClick={() => edit(a)}
+            >
+              <UserRound />
+              <div className="grow">
+                <b>{a.name}</b>
+                <small>{a.login}</small>
+              </div>
+              {a.role === "owner"
+                ? t("Owner", "માલિક")
+                : a.active
+                  ? t("Cashier", "કેશિયર")
+                  : t("Disabled", "બંધ")}
+              {a.role !== "owner" && <ChevronRight size={16} />}
+            </button>
+          ))}
+      </div>
+    </>
+  );
+}

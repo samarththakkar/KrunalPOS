@@ -1,0 +1,161 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { ArrowLeft, ChevronRight, Search, X } from "lucide-react";
+import { api, type Translate, errorText } from "./api";
+import type { Bill, Product, User } from "./model";
+export type Screen =
+  "home" | "pos" | "products" | "reports" | "team" | "printer" | "receipt";
+export const Context = createContext<{
+  t: Translate;
+  gu: boolean;
+  user: User;
+  products: Product[];
+  refresh: () => Promise<Product[]>;
+  go: (s: Screen) => void;
+  show: (b: Bill) => void;
+  notice: (v: string) => void;
+}>(null!);
+export const useShop = () => useContext(Context);
+export function Head({
+  title,
+  sub,
+  action,
+  back,
+}: {
+  title: string;
+  sub?: string;
+  action?: ReactNode;
+  back?: () => void;
+}) {
+  const { t } = useShop();
+  return (
+    <header className="heading">
+      {back && (
+        <button className="icon" aria-label={t("Back", "પાછા")} onClick={back}>
+          <ArrowLeft />
+        </button>
+      )}
+      <div className="grow">
+        {sub && <div className="eyebrow">{sub}</div>}
+        <h1>{title}</h1>
+      </div>
+      {action}
+    </header>
+  );
+}
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="search">
+      <Search size={19} />
+      <input
+        type="search"
+        value={value}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {value && (
+        <button className="plain" onClick={() => onChange("")} aria-label="×">
+          <X size={18} />
+        </button>
+      )}
+    </div>
+  );
+}
+export function Field({
+  title,
+  ...attrs
+}: React.InputHTMLAttributes<HTMLInputElement> & { title: string }) {
+  return (
+    <label>
+      {title}
+      <input {...attrs} />
+    </label>
+  );
+}
+export function Blank({ children }: { children: ReactNode }) {
+  return <div className="blank">{children}</div>;
+}
+export function Pager({
+  n,
+  page,
+  set,
+}: {
+  n: number;
+  page: number;
+  set: (v: number) => void;
+}) {
+  const { t } = useShop();
+  return n <= 1 ? null : (
+    <div className="row between pager">
+      <button disabled={!page} onClick={() => set(page - 1)}>
+        {t("Previous", "અગાઉ")}
+      </button>
+      <small>
+        {page + 1} / {n}
+      </small>
+      <button disabled={page + 1 >= n} onClick={() => set(page + 1)}>
+        {t("Next", "આગળ")}
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}
+export function useData<T>(url: string) {
+  const { t } = useShop();
+  const [data, set] = useState<T>(),
+    [error, err] = useState(""),
+    [id, bump] = useState(0);
+  useEffect(() => {
+    let live = true;
+    set(undefined);
+    err("");
+    api<T>(url)
+      .then((v) => {
+        if (live) set(v);
+      })
+      .catch((e) => {
+        if (live) err(errorText(e, t));
+      });
+    return () => {
+      live = false;
+    };
+  }, [url, id]);
+  const reload = () => bump((i) => i + 1);
+  const wait = error ? (
+    <Blank>
+      {error} <button onClick={reload}>{t("Retry", "ફરી પ્રયાસ")}</button>
+    </Blank>
+  ) : !data ? (
+    <Blank>{t("Loading…", "લોડ થઈ રહ્યું છે…")}</Blank>
+  ) : null;
+  return { data, reload, wait };
+}
+export function find(products: Product[], q: string) {
+  const s = q.trim().toLowerCase(),
+    terms = s.split(/\s+/);
+  return products
+    .filter((p) => {
+      const hay = [p.code, p.en, p.gu, p.category, p.brand]
+        .join(" ")
+        .toLowerCase();
+      return terms.every((v) => hay.includes(v));
+    })
+    .sort(
+      (a, b) =>
+        Number(b.code.toLowerCase() === s) - Number(a.code.toLowerCase() === s),
+    );
+}

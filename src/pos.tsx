@@ -1,0 +1,572 @@
+import { useState, useRef, useEffect } from "react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Clock3,
+  Pencil,
+  Printer,
+  Check,
+  Search,
+  X,
+  RefreshCw,
+} from "lucide-react";
+import { api, errorText, uuid } from "./api";
+import {
+  amount,
+  money,
+  parseDecimal,
+  validName,
+  type Bill,
+  type Product,
+  type Line,
+  type RequestBill,
+} from "./model";
+import { Head, Field, SearchBox, Pager, useShop, find, Blank } from "./ui";
+import { transliterate } from "./names";
+type Entry = Line & { p: Product };
+export function POS({ visible }: { visible: boolean }) {
+  const { user, products, t, gu, go, show, refresh } = useShop();
+  const key = "ksa-pending-" + user.id;
+  const [pending, hold] = useState<RequestBill | undefined>(() =>
+    JSON.parse(localStorage.getItem(key) || "null"),
+  );
+  const [q, search] = useState(""),
+    [pg, page] = useState(0),
+    [browse, list] = useState(false),
+    [cart, set] = useState<Entry[]>([]),
+    [p, choose] = useState<Product>(),
+    [unit, select] = useState<Line["unit"]>("bag"),
+    [qty, num] = useState("1"),
+    [price, rate] = useState(""),
+    [step, checkout] = useState(false),
+    [mode, pay] = useState(0),
+    [cash, inCash] = useState(""),
+    [name, payer] = useState(""),
+    [msg, err] = useState(""),
+    [busy, wait] = useState(false),
+    [last, latest] = useState<Bill | null>(null);
+  const lock = useRef(false),
+    nameInput = useRef<HTMLInputElement>(null);
+  const active = products.filter((x) => x.active),
+    results = find(active, q);
+  const total = cart.reduce((n, i) => n + amount(i), 0);
+  const label = (v: Product) => (gu ? v.gu : v.en);
+  const unitName = (u: string) =>
+    u === "bag" ? t("Bag", "થેલી") : t("kg", "કિલો");
+  const tender = mode === 0 ? total : mode === 1 ? 0 : parseDecimal(cash);
+  const paid =
+    Number.isFinite(tender) &&
+    tender >= 0 &&
+    tender <= total &&
+    (mode !== 2 || (tender > 0 && tender < total));
+  const changed = cart.some(
+    (l) => !active.some((v) => v.id === l.id && v.version === l.version),
+  );
+  const lines = cart.map(({ p, ...l }) => l);
+  const proposed: Line = {
+    id: p?.id || "",
+    version: p?.version || 1,
+    unit,
+    qty: parseDecimal(qty, 3),
+    rate: parseDecimal(price),
+  };
+  const valid =
+    proposed.qty > 0 &&
+    proposed.qty <= 1e8 &&
+    proposed.rate > 0 &&
+    proposed.rate <= 1e8 &&
+    (unit !== "bag" || proposed.qty % 1000 === 0) &&
+    amount(proposed) > 0;
+  const index = cart.findIndex((l) => l.id === p?.id && l.unit === unit);
+  useEffect(() => {
+    if (visible)
+      api<Bill | null>("last")
+        .then(latest)
+        .catch(() => {});
+  }, [visible]);
+  function edit(v: Product, u: Line["unit"] = "bag") {
+    const line = cart.find((l) => l.id === v.id && l.unit === u);
+    choose(v);
+    select(u);
+    rate(String((line?.rate ?? v[u]) / 100));
+    num(String(line ? line.qty / 1000 : 1));
+    err("");
+  }
+  function resetSearch() {
+    choose(undefined);
+    search("");
+    page(0);
+    list(false);
+  }
+  function add() {
+    if (!p || !valid) return;
+    const l = { ...proposed, p };
+    set(index < 0 ? [...cart, l] : cart.map((v, i) => (i === index ? l : v)));
+    resetSearch();
+    err("");
+  }
+  async function review() {
+    if (lock.current) return;
+    lock.current = true;
+    wait(true);
+    err("");
+    try {
+      const result = await api("quote", { lines });
+      if (result.total !== total) throw Error("STALE");
+      checkout(true);
+      document.querySelector("main")?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+    } catch (e) {
+      err(errorText(e, t));
+      refresh().catch(() => {});
+    } finally {
+      wait(false);
+      lock.current = false;
+    }
+  }
+  async function sync() {
+    try {
+      const all = await refresh();
+      set(
+        cart.map((l) => {
+          const v = all.find((x) => x.active && l.id === x.id);
+          return !v || v.version === l.version
+            ? l
+            : { ...l, p: v, version: v.version, rate: v[l.unit] };
+        }),
+      );
+      checkout(false);
+      err(
+        t(
+          "Updated changed lines to standard rates. Remove unavailable items and review.",
+          "બદલાયેલી વસ્તુઓના નવા ભાવ તપાસો. બંધ વસ્તુઓ કાઢો.",
+        ),
+      );
+    } catch (e) {
+      err(errorText(e, t));
+    }
+  }
+  async function save() {
+    if (lock.current) return;
+    if (!pending) {
+      if (!paid || changed || !cart.length) return;
+      if (mode && transliterate(name) !== name) {
+        payer(transliterate(name));
+        return;
+      }
+      if (mode && !validName(name)) {
+        err(t("Check the Gujarati name.", "ગુજરાતીમાં નામ તપાસો."));
+        return;
+      }
+    }
+    lock.current = true;
+    wait(true);
+    err("");
+    const body = pending || {
+      lines,
+      op: uuid(),
+      name: mode ? name : "",
+      cash: tender,
+      online: total - tender,
+    };
+    try {
+      const other = localStorage.getItem(key);
+      if (other && JSON.parse(other).op !== body.op) {
+        hold(JSON.parse(other));
+        return;
+      }
+      localStorage.setItem(key, JSON.stringify(body));
+      hold(body);
+      const bill = await api<Bill>("bills", body);
+      localStorage.removeItem(key);
+      hold(undefined);
+      set([]);
+      checkout(false);
+      pay(0);
+      payer("");
+      inCash("");
+      latest(bill);
+      show(bill);
+    } catch (e) {
+      if (
+        e instanceof Error &&
+        ["STALE", "INVALID", "PAYMENT", "AMOUNT", "QUANTITY"].includes(
+          e.message,
+        )
+      ) {
+        localStorage.removeItem(key);
+        hold(undefined);
+        checkout(false);
+        refresh().catch(() => {});
+      }
+      err(errorText(e, t));
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  const warning = msg && (
+    <div className="error" role="alert">
+      {msg}
+    </div>
+  );
+  if (pending)
+    return (
+      <div className="panel stack">
+        <h2>{t("Confirm saved bill", "બિલ સાચવાયું છે કે નહીં તે તપાસો")}</h2>
+        <b>
+          {money(pending.cash + pending.online)} · {pending.op.slice(0, 8)}
+        </b>
+        <p>
+          {t(
+            "Retry this exact bill before making another sale.",
+            "નવું બિલ બનાવતાં પહેલાં આ જ બિલ ફરી તપાસો.",
+          )}
+        </p>
+        {warning}
+        <button className="primary" disabled={busy} onClick={save}>
+          <RefreshCw size={18} />
+          {busy
+            ? t("Saving…", "સાચવી રહ્યા છીએ…")
+            : t("Retry safely", "ફરી પ્રયાસ કરો")}
+        </button>
+      </div>
+    );
+  const stale = changed && (
+    <div className="error">
+      {t("Prices changed. Review before saving.", "ભાવ બદલાયા છે. ફરી તપાસો.")}{" "}
+      <button onClick={sync}>{t("Load latest rates", "નવા ભાવ લાવો")}</button>
+    </div>
+  );
+  const summary = (
+    <div className="panel cart">
+      <div className="row between">
+        <h2>{t("Current bill", "ચાલુ બિલ")}</h2>
+        <span className="pill">
+          {cart.length} {t("items", "વસ્તુઓ")}
+        </span>
+      </div>
+      {!cart.length ? (
+        <Blank>
+          <ShoppingBag size={32} />
+          <b>{t("Start a new bill", "નવું બિલ શરૂ કરો")}</b>
+          <small>
+            {t(
+              "Search for a product or use a shortcut.",
+              "વસ્તુ શોધો અથવા ઝડપી પસંદગી કરો.",
+            )}
+          </small>
+        </Blank>
+      ) : (
+        cart.map((l) => (
+          <div className="entry" key={l.id + l.unit}>
+            <button
+              className="flat grow"
+              disabled={step}
+              onClick={() => {
+                edit(l.p, l.unit);
+                document.querySelector("main")?.scrollTo(0, 0);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <div className="grow">
+                <b>
+                  {label(l.p)} {!step && <Pencil size={13} />}
+                </b>
+                <small>
+                  {l.qty / 1000} {unitName(l.unit)} × {money(l.rate)}
+                </small>
+                {l.rate !== l.p[l.unit] && (
+                  <small className="highlight">
+                    {t("Standard", "મૂળ ભાવ")} {money(l.p[l.unit])}
+                  </small>
+                )}
+              </div>
+              <b>{money(amount(l))}</b>
+            </button>
+            {!step && (
+              <button
+                className="plain"
+                aria-label={t("Remove", "કાઢો")}
+                onClick={() => set(cart.filter((i) => i !== l))}
+              >
+                <Trash2 size={17} />
+              </button>
+            )}
+          </div>
+        ))
+      )}
+      <div className="row between total">
+        {t("Total", "કુલ રકમ")}
+        <strong>{money(total)}</strong>
+      </div>
+      {!step && (
+        <button
+          className="primary full"
+          disabled={!cart.length || busy || changed || !!p}
+          onClick={review}
+        >
+          {t("Checkout", "ચુકવણી કરો")}
+          <ArrowRight size={18} />
+        </button>
+      )}
+    </div>
+  );
+  if (step)
+    return (
+      <>
+        <Head
+          title={t("Payment", "ચુકવણી")}
+          back={() => {
+            checkout(false);
+            err("");
+          }}
+        />
+        <div className="split">
+          <div className="panel stack">
+            <h2>{t("Payment method", "ચુકવણીની રીત")}</h2>
+            <div className="tabs">
+              {[
+                t("Cash", "રોકડ"),
+                t("Online", "ઓનલાઇન"),
+                t("Mixed", "મિશ્ર"),
+              ].map((v, i) => (
+                <button
+                  key={v}
+                  aria-pressed={mode === i}
+                  onClick={() => {
+                    pay(i);
+                    err("");
+                  }}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            {mode === 2 && (
+              <Field
+                title={t("Cash received (₹)", "રોકડ રકમ (₹)")}
+                inputMode="decimal"
+                value={cash}
+                onChange={(e) => inCash(e.target.value)}
+              />
+            )}
+            {mode !== 0 && (
+              <>
+                <div className="row between">
+                  <b>{t("Online amount", "ઓનલાઇન રકમ")}</b>
+                  <h2>{paid ? money(total - tender) : "—"}</h2>
+                </div>
+                <label>
+                  {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
+                  <input
+                    ref={nameInput}
+                    maxLength={90}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={name}
+                    enterKeyHint="done"
+                    onChange={(e) => {
+                      payer(e.target.value);
+                      err("");
+                    }}
+                    onBlur={() => payer(transliterate(name))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                        e.currentTarget.blur();
+                    }}
+                  />
+                  <small>
+                    {t(
+                      "Type in English and tap outside. Check the Gujarati spelling.",
+                      "અંગ્રેજીમાં લખીને બહાર ટૅપ કરો. ગુજરાતી જોડણી તપાસો.",
+                    )}
+                  </small>
+                </label>
+              </>
+            )}
+            {!paid && (
+              <small>
+                {t(
+                  "Cash must be between zero and the total.",
+                  "રોકડ રકમ શૂન્ય કરતાં વધુ અને કુલ કરતાં ઓછી હોવી જોઈએ.",
+                )}
+              </small>
+            )}
+            {warning}
+            {stale}
+            <button
+              className="primary full"
+              disabled={
+                busy ||
+                changed ||
+                !paid ||
+                (!!mode && !validName(transliterate(name)))
+              }
+              onClick={save}
+            >
+              <Check size={18} />
+              {t("Save bill", "બિલ સાચવો")} · {money(total)}
+            </button>
+          </div>
+          {summary}
+        </div>
+      </>
+    );
+  return (
+    <>
+      <Head
+        title={t("New bill", "નવું બિલ")}
+        sub={t("Sales counter", "વેચાણ કેન્દ્ર")}
+        action={
+          last ? (
+            <button onClick={() => show(last)}>
+              <Clock3 size={17} />
+              {t("Last bill", "છેલ્લું બિલ")} #{last.no}
+            </button>
+          ) : (
+            <button onClick={() => go("printer")}>
+              <Printer size={17} />
+              {t("Printer", "પ્રિન્ટર")}
+            </button>
+          )
+        }
+      />
+      {warning}
+      {stale}
+      <div className="split">
+        <div className="panel stack">
+          {p ? (
+            <>
+              <div className="row between">
+                <div>
+                  <small>
+                    {p.code} · {p.weight / 1000}{" "}
+                    {t("kg per bag", "કિલો પ્રતિ થેલી")}
+                  </small>
+                  <h2>{label(p)}</h2>
+                </div>
+                <button className="plain" onClick={resetSearch}>
+                  <X />
+                </button>
+              </div>
+              <div className="tabs">
+                {(["bag", "kg"] as const).map((u) => (
+                  <button
+                    key={u}
+                    aria-pressed={unit === u}
+                    onClick={() => edit(p, u)}
+                  >
+                    {unitName(u)} · {money(p[u])}
+                  </button>
+                ))}
+              </div>
+              <div className="grid2">
+                <Field
+                  title={t("Quantity", "જથ્થો")}
+                  inputMode="decimal"
+                  value={qty}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => num(e.target.value)}
+                />
+                <Field
+                  title={t("Selling rate (₹)", "વેચાણ ભાવ (₹)")}
+                  inputMode="decimal"
+                  value={price}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => rate(e.target.value)}
+                />
+              </div>
+              <small>
+                {t("Standard rate", "મૂળ ભાવ")} {money(p[unit])} ·{" "}
+                {t("Changes apply to this bill only", "ફેરફાર ફક્ત આ બિલ માટે છે")}
+              </small>
+              <button className="accent" disabled={!valid} onClick={add}>
+                {index < 0 ? <Plus size={18} /> : <Check size={18} />}
+                {index < 0
+                  ? t("Add to bill", "બિલમાં ઉમેરો")
+                  : t("Update item", "ફેરફાર સાચવો")}{" "}
+                {valid && money(amount(proposed))}
+              </button>
+            </>
+          ) : (
+            <>
+              <SearchBox
+                value={q}
+                onChange={(v) => {
+                  search(v);
+                  page(0);
+                }}
+                placeholder={t(
+                  "Search by name or code",
+                  "વસ્તુનું નામ અથવા કોડ શોધો",
+                )}
+              />
+              <div className="row between">
+                <h3>
+                  {browse || q
+                    ? t("Products", "વસ્તુઓ")
+                    : t("Quick picks", "ઝડપી પસંદગી")}
+                </h3>
+                <button
+                  className="link"
+                  onClick={() => {
+                    list(!browse && !q);
+                    search("");
+                    page(0);
+                  }}
+                >
+                  {browse || q
+                    ? t("Close", "બંધ કરો")
+                    : t("Browse all", "બધી વસ્તુઓ")}
+                </button>
+              </div>
+              {browse || q ? (
+                <div>
+                  {results.slice(pg * 6, pg * 6 + 6).map((v) => (
+                    <button
+                      key={v.id}
+                      className="flat list"
+                      onClick={() => edit(v)}
+                    >
+                      <span className="code">{v.code}</span>
+                      <b className="grow">{label(v)}</b>
+                      <Plus size={17} />
+                    </button>
+                  ))}
+                  <Pager
+                    n={Math.ceil(results.length / 6)}
+                    page={pg}
+                    set={page}
+                  />
+                </div>
+              ) : (
+                <div className="row wrap">
+                  {active.slice(0, 4).map((v) => (
+                    <button className="chip" key={v.id} onClick={() => edit(v)}>
+                      {label(v)} <Plus size={15} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!results.length && (
+                <Blank>
+                  {t("No matching products", "વસ્તુ મળી નથી")}
+                  {!active.length && user.role === "owner" && (
+                    <button onClick={() => go("products")}>
+                      {t("Add products", "વસ્તુઓ ઉમેરો")}
+                    </button>
+                  )}
+                </Blank>
+              )}
+            </>
+          )}
+        </div>
+        {summary}
+      </div>
+    </>
+  );
+}

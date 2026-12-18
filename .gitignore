@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+data/
+test-results/
+playwright-report/
+*.log
+*.jks
+*.keystore
+.DS_Store
+*.pem
+*.p12
+*.key
+.neon

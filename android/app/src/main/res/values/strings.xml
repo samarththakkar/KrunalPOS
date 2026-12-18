@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Krunal Sales</string>
+    <string name="title_activity_main">Krunal Sales</string>
+    <string name="package_name">com.krunalsales.counter</string>
+    <string name="custom_url_scheme">com.krunalsales.counter</string>
+</resources>

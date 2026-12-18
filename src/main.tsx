@@ -1,0 +1,401 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import {
+  LayoutDashboard,
+  Package,
+  ReceiptText,
+  Users,
+  Printer,
+  ShoppingBag,
+  LogOut,
+  Plus,
+  WifiOff,
+  ArrowRight,
+  RotateCw,
+  X,
+  ChevronLeft,
+} from "lucide-react";
+import { api, session, errorText } from "./api";
+import { Context, Field, type Screen } from "./ui";
+import { type User, type Product, type Bill } from "./model";
+import { Owner, Products, Team } from "./owner";
+import { POS } from "./pos";
+import { PrinterPage, Receipt } from "./printer";
+import "./style.css";
+const tr = (g: boolean) => (a: string, b: string) => (g ? b : a);
+function Brand({ gu }: { gu: boolean }) {
+  return (
+    <div className="brand">
+      <img src="/logo.svg" alt="" />
+      <div>
+        {gu ? "કૃણાલ સેલ્સ એજન્સી" : "Krunal Sales Agency"}
+        <small>{gu ? "પશુદાણ વેચાણ કેન્દ્ર" : "CATTLE FEED • RETAIL"}</small>
+      </div>
+    </div>
+  );
+}
+function App() {
+  const [user, set] = useState<User>(),
+    [ready, loaded] = useState(false),
+    [setup, first] = useState(false),
+    [err, error] = useState(""),
+    [working, busy] = useState(false),
+    [gu, lang] = useState(localStorage.language === "gu");
+  async function init() {
+    try {
+      error("");
+      loaded(false);
+      const v = await api("status");
+      first(v.setup);
+      if (!v.setup) set(await api("me"));
+    } catch (e) {
+      if ((e as Error).message !== "SESSION") error(errorText(e, tr(gu)));
+    } finally {
+      loaded(true);
+    }
+  }
+  useEffect(() => {
+    void init();
+    const expire = () => {
+      session("");
+      set(undefined);
+    };
+    window.addEventListener("expired", expire);
+    return () => window.removeEventListener("expired", expire);
+  }, []);
+  async function sign(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (working) return;
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    busy(true);
+    error("");
+    try {
+      if (setup) {
+        await api("setup", { ...data, demo: data.demo === "on" });
+        first(false);
+      }
+      const v = await api("login", {
+        login: data.login,
+        password: data.password,
+      });
+      session(v.token);
+      set(v.user);
+    } catch (e) {
+      error(errorText(e, tr(gu)));
+    } finally {
+      busy(false);
+    }
+  }
+  const toggle = () => {
+    localStorage.language = gu ? "en" : "gu";
+    lang(!gu);
+  };
+  if (user)
+    return (
+      <Shop
+        user={user}
+        gu={user.role === "cashier" || gu}
+        toggle={toggle}
+        leave={() => {
+          session("");
+          set(undefined);
+        }}
+      />
+    );
+  const t = tr(gu);
+  return (
+    <div className="auth">
+      <section className="splash">
+        <Brand gu={gu} />
+        <div>
+          <div className="eyebrow">
+            {t("Krunal Sales Agency", "કૃણાલ સેલ્સ એજન્સી")}
+          </div>
+          <h1>{t("Sales counter", "વેચાણ કેન્દ્ર")}</h1>
+          <div className="dashline" />
+        </div>
+        <img src="/fields.svg" alt="" />
+      </section>
+      <div className="authform">
+        <div className="row between">
+          <Brand gu={gu} />
+          <button onClick={toggle}>{gu ? "English" : "ગુજરાતી"}</button>
+        </div>
+        {!ready ? (
+          <p>{t("Connecting…", "જોડાઈ રહ્યું છે…")}</p>
+        ) : (
+          <form onSubmit={sign} className="stack">
+            <div>
+              <h1>
+                {setup
+                  ? t("Create owner account", "માલિકનું ખાતું બનાવો")
+                  : t("Sign in", "લૉગિન કરો")}
+              </h1>
+              <p>
+                {setup
+                  ? t(
+                      "Set up your first counter on this computer.",
+                      "આ કમ્પ્યુટર પર પ્રથમ કાઉન્ટર સેટ કરો.",
+                    )
+                  : t(
+                      "Use your owner or cashier login.",
+                      "માલિક અથવા કેશિયર તરીકે લૉગિન કરો.",
+                    )}
+              </p>
+            </div>
+            {setup && (
+              <Field
+                title={t("Owner name", "માલિકનું નામ")}
+                name="name"
+                required
+              />
+            )}
+            <Field
+              title={t("Username", "વપરાશકર્તાનું નામ")}
+              name="login"
+              required
+              pattern="[A-Za-z0-9._\-]{2,40}"
+              autoComplete="username"
+              placeholder={setup ? "owner" : ""}
+            />
+            <Field
+              title={t("Password", "પાસવર્ડ")}
+              type="password"
+              name="password"
+              minLength={8}
+              required
+              placeholder={t("At least 8 characters", "ઓછામાં ઓછા 8 અક્ષર")}
+              autoComplete={setup ? "new-password" : "current-password"}
+            />
+            {setup && (
+              <label className="check">
+                <input name="demo" type="checkbox" />
+                {t(
+                  "Include 12 sample products with example rates",
+                  "નમૂનાની 12 વસ્તુઓ અને ભાવ ઉમેરો",
+                )}
+              </label>
+            )}
+            <button className="primary" disabled={working}>
+              {working
+                ? "…"
+                : setup
+                  ? t("Create account", "ખાતું બનાવો")
+                  : t("Sign in", "લૉગિન કરો")}
+              <ArrowRight size={18} />
+            </button>
+            {err && (
+              <div role="alert" className="error">
+                {err}{" "}
+                <button type="button" onClick={init}>
+                  <RotateCw size={16} />
+                </button>
+              </div>
+            )}
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+function Shop({
+  user,
+  gu,
+  toggle,
+  leave,
+}: {
+  user: User;
+  gu: boolean;
+  toggle: () => void;
+  leave: () => void;
+}) {
+  const owner = user.role === "owner",
+    t = tr(gu);
+  const [screen, change] = useState<Screen>(owner ? "home" : "pos"),
+    [previous, prev] = useState<Screen>("pos"),
+    [bill, saved] = useState<Bill>(),
+    [products, rows] = useState<Product[]>([]),
+    [msg, notice] = useState(""),
+    [offline, down] = useState(false),
+    [leaving, ask] = useState(false);
+  const seq = useRef(0);
+  async function refresh() {
+    const i = ++seq.current;
+    try {
+      const p = await api<Product[]>("products");
+      if (i === seq.current) {
+        rows(p);
+        down(false);
+      }
+      return p;
+    } catch (e) {
+      if (i === seq.current) down(true);
+      throw e;
+    }
+  }
+  useEffect(() => {
+    const tick = () => {
+      if (!document.hidden) refresh().catch(() => {});
+    };
+    tick();
+    const task = setInterval(tick, 30000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(task);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = gu ? "gu" : "en";
+  }, [gu]);
+  function go(v: Screen) {
+    change(v);
+    notice("");
+    ask(false);
+    document.querySelector("main")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }
+  function show(b: Bill) {
+    prev(screen);
+    saved(b);
+    go("receipt");
+  }
+  const nav = (
+    owner
+      ? [
+          ["home", t("Overview", "સારાંશ"), LayoutDashboard],
+          ["pos", t("Billing", "બિલિંગ"), ShoppingBag],
+          ["products", t("Products", "વસ્તુઓ"), Package],
+          ["reports", t("Reports", "અહેવાલ"), ReceiptText],
+          ["team", t("Team", "સ્ટાફ"), Users],
+          ["printer", t("Printer", "પ્રિન્ટર"), Printer],
+        ]
+      : [
+          ["pos", "બિલિંગ", ShoppingBag],
+          ["printer", "પ્રિન્ટર", Printer],
+        ]
+  ) as [Screen, string, typeof Users][];
+  const loginOut = async () => {
+    try {
+      await api("logout", {});
+      leave();
+    } catch (e) {
+      notice(errorText(e, t));
+    }
+  };
+  return (
+    <Context.Provider
+      value={{ user, t, gu, products, refresh, go, show, notice }}
+    >
+      <div className="shell">
+        <aside>
+          <Brand gu={gu} />
+          <nav>
+            {nav.map(([s, name, I]) => (
+              <button
+                key={s}
+                className={screen === s ? "selected" : ""}
+                onClick={() => go(s)}
+              >
+                <I size={20} />
+                {name}
+              </button>
+            ))}
+          </nav>
+          <div className="profile">
+            <div className="avatar">{user.name[0]}</div>
+            <div className="grow">
+              {user.name}
+              <small>{owner ? t("Owner", "માલિક") : "કેશિયર"}</small>
+            </div>
+            <button
+              aria-label={t("Sign out", "બહાર નીકળો")}
+              className="plain"
+              onClick={() => ask(true)}
+            >
+              <LogOut size={19} />
+            </button>
+          </div>
+        </aside>
+        <main>
+          <div className="bar">
+            <Brand gu={gu} />
+            <div className="grow desk">
+              {offline ? (
+                <span className="bad">
+                  <WifiOff size={16} /> {t("Connection lost", "કનેક્શન તૂટી ગયું")}
+                </span>
+              ) : (
+                <span className="sync">
+                  <i />
+                  {t("Counter", "કાઉન્ટર")} · {user.name}
+                </span>
+              )}
+            </div>
+            {owner && (
+              <button className="small" onClick={toggle}>
+                {gu ? "English" : "ગુજરાતી"}
+              </button>
+            )}
+            <button
+              className="plain mobile"
+              aria-label={t("Sign out", "બહાર નીકળો")}
+              onClick={() => ask(true)}
+            >
+              <LogOut size={19} />
+            </button>
+          </div>
+          <div className="content">
+            {leaving && (
+              <div className="panel row between wrap">
+                <b>
+                  {t(
+                    "Sign out? Unsaved edits will close.",
+                    "બહાર નીકળવું છે? ન સાચવેલા ફેરફારો બંધ થશે.",
+                  )}
+                </b>
+                <button onClick={() => ask(false)}>
+                  {t("Stay", "રદ કરો")}
+                </button>
+                <button className="primary" onClick={loginOut}>
+                  {t("Sign out", "બહાર નીકળો")}
+                </button>
+              </div>
+            )}
+            {offline && (
+              <div className="error">
+                {t(
+                  "Shop server unavailable. Reconnect before billing.",
+                  "સર્વર સાથે ફરી જોડાયા પછી બિલ બનાવો.",
+                )}{" "}
+                <button onClick={() => refresh().catch(() => {})}>
+                  <RotateCw size={16} />
+                </button>
+              </div>
+            )}
+            {msg && (
+              <div role="alert" className="alert row between">
+                {msg}
+                <button className="plain" onClick={() => notice("")}>
+                  <X size={18} />
+                </button>
+              </div>
+            )}
+            <div hidden={screen !== "pos"}>
+              <POS visible={screen === "pos"} />
+            </div>
+            {owner && screen === "home" && <Owner key="home" dashboard />}
+            {owner && screen === "reports" && <Owner key="reports" />}
+            {owner && screen === "products" && <Products />}
+            {owner && screen === "team" && <Team />}
+            {screen === "printer" && <PrinterPage />}
+            {screen === "receipt" && bill && (
+              <Receipt bill={bill} back={() => go(previous)} />
+            )}
+          </div>
+        </main>
+      </div>
+    </Context.Provider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
