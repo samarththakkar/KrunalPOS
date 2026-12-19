@@ -327,7 +327,11 @@ export function POS({ visible }: { visible: boolean }) {
             >
               <div className="grow">
                 <b>
-                  {label(l.p)} {!step && <Pencil size={13} />}
+                  {label(l.p)}
+                  {l.unit === "bag" && l.p.weight
+                    ? ` · ${l.p.weight / 1000} ${unitName("kg")}`
+                    : ""}{" "}
+                  {!step && <Pencil size={13} />}
                 </b>
                 <small>
                   {l.qty / 1000} {unitName(l.unit)} × {money(l.rate)}
@@ -662,12 +666,22 @@ export function POS({ visible }: { visible: boolean }) {
                   {results.slice(pg * 6, pg * 6 + 6).map((v) => (
                     <button
                       key={v.id}
-                      className="flat list"
+                      className="flat list product-pick"
                       onClick={() => edit(v)}
                     >
                       <span className="code">{v.code}</span>
-                      <b className="grow">{label(v)}</b>
-                      <Plus size={17} />
+                      <div className="grow">
+                        <b>{label(v)}</b>
+                        <small>
+                          {v.weight / 1000} {unitName("kg")} {t("bag", "થેલી")}
+                        </small>
+                      </div>
+                      <div className="right">
+                        <b>{money(v.bag)}</b>
+                        <small>
+                          {money(v.kg)} / {unitName("kg")}
+                        </small>
+                      </div>
                     </button>
                   ))}
                   <Pager
@@ -677,10 +691,23 @@ export function POS({ visible }: { visible: boolean }) {
                   />
                 </div>
               ) : (
-                <div className="row wrap">
+                <div className="quick-grid">
                   {active.slice(0, 4).map((v) => (
-                    <button className="chip" key={v.id} onClick={() => edit(v)}>
-                      {label(v)} <Plus size={15} />
+                    <button
+                      className="quick-card"
+                      key={v.id}
+                      onClick={() => edit(v)}
+                    >
+                      <b>{label(v)}</b>
+                      <small>
+                        {v.code} · {v.weight / 1000} {unitName("kg")}
+                      </small>
+                      <div className="row between quick-price">
+                        <span>{money(v.bag)}</span>
+                        <small>
+                          {money(v.kg)}/{unitName("kg")}
+                        </small>
+                      </div>
                     </button>
                   ))}
                 </div>

@@ -1140,3 +1140,43 @@ button.danger-outline {
   border-color: #f1c4c4;
   color: #991b1b;
 }
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.quick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f8fafd;
+  border: 1px solid var(--border);
+  min-height: 92px;
+}
+.quick-card b {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+  word-break: break-word;
+}
+.quick-price {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #e6ecf5;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.product-pick {
+  align-items: center;
+  gap: 10px;
+}
+.product-pick b {
+  line-height: 1.35;
+}
