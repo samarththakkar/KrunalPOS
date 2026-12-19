@@ -758,8 +758,9 @@ button.flat.list {
   }
   aside .brand,
   aside .profile,
+  aside .desk-nav,
   .desk {
-    display: none;
+    display: none !important;
   }
   aside nav {
     display: flex;
@@ -1043,4 +1044,83 @@ button.flat.list {
 .modal {
   width: min(380px, 100%);
   box-shadow: 0 20px 48px rgba(20, 40, 75, 0.22);
+}
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(20, 40, 75, 0.42);
+  display: flex;
+  justify-content: flex-end;
+}
+.drawer {
+  width: min(300px, 84vw);
+  height: 100dvh;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(18px + env(safe-area-inset-bottom));
+  gap: 16px;
+  box-shadow: -12px 0 36px rgba(20, 40, 75, 0.18);
+  overflow-y: auto;
+}
+.drawer-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.drawer-nav button {
+  justify-content: flex-start;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 560;
+  padding: 12px;
+}
+.drawer-nav button.selected {
+  background: #edf2fb;
+  color: var(--navy);
+  font-weight: 680;
+}
+.drawer-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+button.danger-outline {
+  color: #a62b2b;
+  border-color: #f0c7c7;
+  background: #fff7f7;
+}
+.change-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #effaf3;
+  border: 1px solid #bde5cb;
+  color: #14532d;
+  font-weight: 650;
+}
+.change-box.short {
+  background: #fff5f5;
+  border-color: #f1c4c4;
+  color: #991b1b;
 }

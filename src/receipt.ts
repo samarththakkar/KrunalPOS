@@ -45,7 +45,24 @@ export function receiptRows(b?: Bill): Row[] {
         r: money(i.amount),
       },
     );
-  rows.push(rule, { l: "કુલ રકમ", r: money(b.total), style: "bold" }, rule);
+  const bags =
+    b.items.filter((i) => i.unit === "bag").reduce((n, i) => n + i.qty, 0) /
+    1000;
+  const kgs =
+    b.items.filter((i) => i.unit === "kg").reduce((n, i) => n + i.qty, 0) /
+    1000;
+  const qtyParts = [
+    bags > 0 ? `${bags} થેલી` : "",
+    kgs > 0 ? `${kgs} કિલો` : "",
+  ].filter(Boolean);
+  rows.push(
+    rule,
+    ...(qtyParts.length
+      ? [{ l: `કુલ વસ્તુ (${b.items.length})`, r: qtyParts.join(" · ") }]
+      : []),
+    { l: "કુલ રકમ", r: money(b.total), style: "bold" },
+    rule,
+  );
   if (b.cash) rows.push({ l: "રોકડ", r: money(b.cash) });
   if (b.online)
     rows.push({ l: "ઓનલાઇન", r: money(b.online) }, { l: "ચૂકવનાર · " + b.name });

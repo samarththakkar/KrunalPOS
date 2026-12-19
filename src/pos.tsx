@@ -45,6 +45,8 @@ export function POS({ visible }: { visible: boolean }) {
     [mode, pay] = useState(0),
     [cash, inCash] = useState(""),
     [online, inOnline] = useState(""),
+    [cashGiven, setCashGiven] = useState(""),
+    [confirmClear, setConfirmClear] = useState(false),
     [name, payer] = useState(""),
     [msg, err] = useState(""),
     [busy, wait] = useState(false),
@@ -89,6 +91,19 @@ export function POS({ visible }: { visible: boolean }) {
       Number.isFinite(o) && o > 0 && o < total ? String((total - o) / 100) : "",
     );
   }
+  const bagTotal =
+    cart.filter((l) => l.unit === "bag").reduce((n, l) => n + l.qty, 0) / 1000;
+  const kgTotal =
+    cart.filter((l) => l.unit === "kg").reduce((n, l) => n + l.qty, 0) / 1000;
+  const givenPaise = cashGiven.trim() ? parseDecimal(cashGiven) : total;
+  const cashChange =
+    Number.isFinite(givenPaise) ? givenPaise - total : NaN;
+  const quickCash = [
+    total,
+    Math.ceil(total / 10000) * 10000,
+    Math.ceil(total / 50000) * 50000,
+    Math.ceil(total / 200000) * 200000,
+  ].filter((v, i, a) => v >= total && a.indexOf(v) === i);
   const changed = cart.some(
     (l) => !active.some((v) => v.id === l.id && v[l.unit] === l.standard),
   );
@@ -111,6 +126,8 @@ export function POS({ visible }: { visible: boolean }) {
   useEffect(() => {
     inCash("");
     inOnline("");
+    setCashGiven("");
+    setConfirmClear(false);
   }, [total]);
   useEffect(() => {
     if (visible)
@@ -220,6 +237,8 @@ export function POS({ visible }: { visible: boolean }) {
       payer("");
       inCash("");
       inOnline("");
+      setCashGiven("");
+      setConfirmClear(false);
       latest(bill);
       show(bill);
     } catch (e) {
@@ -279,6 +298,8 @@ export function POS({ visible }: { visible: boolean }) {
         <h2>{t("Current bill", "ચાલુ બિલ")}</h2>
         <span className="pill">
           {cart.length} {t("items", "વસ્તુઓ")}
+          {bagTotal > 0 ? ` · ${bagTotal} ${unitName("bag")}` : ""}
+          {kgTotal > 0 ? ` · ${kgTotal} ${unitName("kg")}` : ""}
         </span>
       </div>
       {!cart.length ? (
@@ -335,6 +356,38 @@ export function POS({ visible }: { visible: boolean }) {
         {t("Total", "કુલ રકમ")}
         <strong>{money(total)}</strong>
       </div>
+      {!step && cart.length > 0 && (
+        confirmClear ? (
+          <div className="row between wrap" style={{ marginBottom: 10 }}>
+            <small>{t("Clear all items from this bill?", "આ બિલની બધી વસ્તુઓ કાઢી નાખવી છે?")}</small>
+            <div className="row">
+              <button className="small" onClick={() => setConfirmClear(false)}>
+                {t("Cancel", "રદ કરો")}
+              </button>
+              <button
+                className="small danger-outline"
+                onClick={() => {
+                  set([]);
+                  setConfirmClear(false);
+                  err("");
+                }}
+              >
+                {t("Clear bill", "બિલ સાફ કરો")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="row" style={{ justifyContent: "flex-end", marginBottom: 8 }}>
+            <button
+              className="link"
+              onClick={() => setConfirmClear(true)}
+            >
+              <Trash2 size={15} />
+              {t("Clear bill", "બિલ સાફ કરો")}
+            </button>
+          </div>
+        )
+      )}
       {!step && (
         <button
           className="primary full"
@@ -378,6 +431,41 @@ export function POS({ visible }: { visible: boolean }) {
                 </button>
               ))}
             </div>
+            {mode === 0 && (
+              <div className="stack">
+                <Field
+                  title={t("Cash given (₹) — optional", "ગ્રાહકે આપેલી રોકડ (₹)")}
+                  inputMode="decimal"
+                  placeholder={String(total / 100)}
+                  value={cashGiven}
+                  onChange={(e) => setCashGiven(e.target.value)}
+                />
+                <div className="row wrap">
+                  {quickCash.map((amt) => (
+                    <button
+                      type="button"
+                      key={amt}
+                      className="small chip"
+                      onClick={() =>
+                        setCashGiven(amt === total ? "" : String(amt / 100))
+                      }
+                    >
+                      {amt === total ? t("Exact", "પૂરેપૂરી") : money(amt)}
+                    </button>
+                  ))}
+                </div>
+                {cashGiven.trim() && Number.isFinite(cashChange) && (
+                  <div className={cashChange < 0 ? "change-box short" : "change-box"}>
+                    <span>
+                      {cashChange < 0
+                        ? t("Short by", "ઓછી રકમ")
+                        : t("Change to return", "પાછા આપવાની રકમ")}
+                    </span>
+                    <b>{money(Math.abs(cashChange))}</b>
+                  </div>
+                )}
+              </div>
+            )}
             {mode === 2 && (
               <div className="grid2">
                 <Field
@@ -446,6 +534,9 @@ export function POS({ visible }: { visible: boolean }) {
                 busy ||
                 changed ||
                 !paid ||
+                (mode === 0 &&
+                  !!cashGiven.trim() &&
+                  (!Number.isFinite(cashChange) || cashChange < 0)) ||
                 (!!mode && !validName(transliterate(name)))
               }
               onClick={save}

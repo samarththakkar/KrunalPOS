@@ -14,6 +14,7 @@ import {
   RotateCw,
   X,
   ChevronLeft,
+  Menu,
 } from "lucide-react";
 import { api, session, errorText } from "./api";
 import { Context, Field, type Screen } from "./ui";
@@ -219,7 +220,8 @@ function Shop({
     [products, rows] = useState<Product[]>([]),
     [msg, notice] = useState(""),
     [offline, down] = useState(false),
-    [leaving, ask] = useState(false);
+    [leaving, ask] = useState(false),
+    [menuOpen, setMenuOpen] = useState(false);
   const seq = useRef(0);
   async function refresh() {
     const i = ++seq.current;
@@ -248,13 +250,16 @@ function Shop({
     };
   }, []);
   useEffect(() => {
-    if (!leaving) return;
+    if (!leaving && !menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") ask(false);
+      if (e.key === "Escape") {
+        ask(false);
+        setMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [leaving]);
+  }, [leaving, menuOpen]);
   useEffect(() => {
     document.documentElement.lang = gu ? "gu" : "en";
   }, [gu]);
@@ -262,6 +267,7 @@ function Shop({
     change(v);
     notice("");
     ask(false);
+    setMenuOpen(false);
     document.querySelector("main")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }
@@ -285,6 +291,20 @@ function Shop({
           ["printer", "પ્રિન્ટર", Printer],
         ]
   ) as [Screen, string, typeof Users][];
+  const mobileBottomNav = (
+    owner
+      ? [
+          ["home", t("Overview", "સારાંશ"), LayoutDashboard],
+          ["pos", t("Billing", "બિલિંગ"), ShoppingBag],
+          ["products", t("Products", "વસ્તુઓ"), Package],
+          ["reports", t("Reports", "અહેવાલ"), ReceiptText],
+        ]
+      : [
+          ["pos", "બિલિંગ", ShoppingBag],
+          ["printer", "પ્રિન્ટર", Printer],
+        ]
+  ) as [Screen, string, typeof Users][];
+  const mobileKeys = new Set(mobileBottomNav.map(([s]) => s));
   const loginOut = async () => {
     try {
       await api("logout", {});
@@ -304,7 +324,10 @@ function Shop({
             {nav.map(([s, name, I]) => (
               <button
                 key={s}
-                className={screen === s ? "selected" : ""}
+                className={
+                  (screen === s ? "selected" : "") +
+                  (mobileKeys.has(s) ? "" : " desk-nav")
+                }
                 onClick={() => go(s)}
               >
                 <I size={20} />
@@ -343,16 +366,17 @@ function Shop({
               )}
             </div>
             {owner && (
-              <button className="small" onClick={toggle}>
+              <button className="small desk" onClick={toggle}>
                 {gu ? "English" : "ગુજરાતી"}
               </button>
             )}
             <button
               className="plain mobile"
-              aria-label={t("Sign out", "બહાર નીકળો")}
-              onClick={() => ask(true)}
+              aria-label={t("Menu", "મેનૂ")}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
             >
-              <LogOut size={19} />
+              <Menu size={22} />
             </button>
           </div>
           <div className="content">
@@ -389,6 +413,76 @@ function Shop({
           </div>
         </main>
       </div>
+      {menuOpen && (
+        <div
+          className="drawer-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMenuOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Menu", "મેનૂ")}
+            className="drawer"
+          >
+            <div className="row between drawer-head">
+              <Brand gu={gu} />
+              <button
+                className="plain"
+                aria-label={t("Close", "બંધ કરો")}
+                onClick={() => setMenuOpen(false)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="drawer-profile">
+              <div className="avatar">{user.name[0]}</div>
+              <div className="grow">
+                <b>{user.name}</b>
+                <small>
+                  {user.mobile} · {owner ? t("Owner", "માલિક") : "કેશિયર"}
+                </small>
+              </div>
+            </div>
+            <div className="drawer-nav">
+              {nav.map(([s, name, I]) => (
+                <button
+                  key={s}
+                  className={screen === s ? "selected" : ""}
+                  onClick={() => go(s)}
+                >
+                  <I size={19} />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="drawer-foot">
+              {owner && (
+                <button
+                  className="full"
+                  onClick={() => {
+                    toggle();
+                    setMenuOpen(false);
+                  }}
+                >
+                  {gu ? "English" : "ગુજરાતી"}
+                </button>
+              )}
+              <button
+                className="full danger-outline"
+                onClick={() => {
+                  setMenuOpen(false);
+                  ask(true);
+                }}
+              >
+                <LogOut size={18} />
+                {t("Sign out", "બહાર નીકળો")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {leaving && (
         <div
           className="modal-backdrop"

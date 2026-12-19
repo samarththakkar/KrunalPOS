@@ -25,7 +25,9 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await expect(pwInput).toHaveAttribute("type", "password");
   await p.getByRole("checkbox").check();
   await btn("Create account").click();
-  await btn("Team").click();
+  await expect(p.locator("aside nav button:visible")).toHaveCount(4);
+  await p.getByRole("button", { name: "Menu" }).click();
+  await p.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Team" }).click();
   await btn("Add user").click();
   await p.getByLabel("Display name").fill("અમિત");
   await p.getByLabel("Mobile number").fill("9876543211");
@@ -41,7 +43,8 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await owner.getByLabel("Password").fill(pass);
   await owner.getByRole("button", { name: "Sign in" }).click();
   await expect(owner.getByText("Sales overview")).toBeVisible();
-  await p.getByRole("button", { name: "Sign out" }).first().click();
+  await p.getByRole("button", { name: "Menu" }).click();
+  await p.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Sign out" }).click();
   await expect(p.getByRole("dialog")).toBeVisible();
   await p.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
   await p.getByLabel("Mobile number").fill("9876543211");
