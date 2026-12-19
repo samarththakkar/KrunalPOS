@@ -986,11 +986,15 @@ button.flat.list {
     display: flex;
     flex-direction: column;
     height: 100dvh;
+    overflow: hidden;
   }
   .shell > main {
     overflow-y: auto;
     flex: 1;
     overscroll-behavior-y: contain;
+  }
+  .quick-grid {
+    max-height: calc(100dvh - 320px);
   }
   aside {
     position: static;
@@ -1156,6 +1160,10 @@ button.danger-outline {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  max-height: calc(100dvh - 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
 }
 .quick-card {
   display: flex;

@@ -63,10 +63,13 @@ export function receiptRows(b?: Bill): Row[] {
       ? [{ l: `કુલ વસ્તુ (${b.items.length})`, r: qtyParts.join(" · ") }]
       : []),
     { l: "કુલ રકમ", r: money(b.total), style: "bold" },
-    rule,
   );
-  if (b.cash) rows.push({ l: "રોકડ", r: money(b.cash) });
-  if (b.online) rows.push({ l: "ઓનલાઇન", r: money(b.online) });
+  if (b.cash > 0 && b.online > 0)
+    rows.push(
+      rule,
+      { l: "રોકડ", r: money(b.cash) },
+      { l: "ઓનલાઇન", r: money(b.online) },
+    );
   return [
     ...rows,
     rule,

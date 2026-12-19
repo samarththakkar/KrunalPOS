@@ -13,8 +13,6 @@ import {
   ArrowRight,
   RotateCw,
   X,
-  ChevronLeft,
-  ChevronRight,
   Menu,
 } from "lucide-react";
 import { api, session, errorText } from "./api";
@@ -216,10 +214,7 @@ function Shop({
   const owner = user.role === "owner",
     t = tr(gu);
   const initial: Screen = owner ? "home" : "pos";
-  const [hist, setHist] = useState<{ stack: Screen[]; idx: number }>({
-      stack: [initial],
-      idx: 0,
-    }),
+  const [screen, setScreen] = useState<Screen>(initial),
     [previous, prev] = useState<Screen>("pos"),
     [bill, saved] = useState<Bill>(),
     [products, rows] = useState<Product[]>([]),
@@ -227,9 +222,6 @@ function Shop({
     [offline, down] = useState(false),
     [leaving, ask] = useState(false),
     [menuOpen, setMenuOpen] = useState(false);
-  const screen = hist.stack[hist.idx];
-  const canBack = hist.idx > 0;
-  const canForward = hist.idx < hist.stack.length - 1;
   const seq = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
   function notice(v: string, kind?: ToastKind) {
@@ -289,27 +281,27 @@ function Shop({
   useEffect(() => {
     document.documentElement.lang = gu ? "gu" : "en";
   }, [gu]);
+  useEffect(() => {
+    window.history.replaceState({ screen: initial }, "");
+    const onPop = (e: PopStateEvent) => {
+      const next = e.state?.screen as Screen | undefined;
+      if (next) {
+        setScreen(next);
+        ask(false);
+        setMenuOpen(false);
+        document.querySelector("main")?.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [initial]);
   function go(v: Screen) {
-    setHist((h) => {
-      if (h.stack[h.idx] === v) return h;
-      const next = [...h.stack.slice(0, h.idx + 1), v].slice(-20);
-      return { stack: next, idx: next.length - 1 };
-    });
+    if (v !== screen) {
+      setScreen(v);
+      window.history.pushState({ screen: v }, "");
+    }
     ask(false);
-    setMenuOpen(false);
-    document.querySelector("main")?.scrollTo(0, 0);
-    window.scrollTo(0, 0);
-  }
-  function stepBack() {
-    if (!canBack) return;
-    setHist((h) => ({ ...h, idx: h.idx - 1 }));
-    setMenuOpen(false);
-    document.querySelector("main")?.scrollTo(0, 0);
-    window.scrollTo(0, 0);
-  }
-  function stepForward() {
-    if (!canForward) return;
-    setHist((h) => ({ ...h, idx: h.idx + 1 }));
     setMenuOpen(false);
     document.querySelector("main")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
@@ -395,26 +387,6 @@ function Shop({
         </aside>
         <main>
           <div className="bar">
-            <div className="row nav-arrows">
-              <button
-                type="button"
-                className="plain arrow-btn"
-                aria-label={t("Back", "પાછા")}
-                disabled={!canBack}
-                onClick={stepBack}
-              >
-                <ChevronLeft size={19} />
-              </button>
-              <button
-                type="button"
-                className="plain arrow-btn"
-                aria-label={t("Forward", "આગળ")}
-                disabled={!canForward}
-                onClick={stepForward}
-              >
-                <ChevronRight size={19} />
-              </button>
-            </div>
             <Brand gu={gu} />
             <div className="grow desk">
               {offline ? (
