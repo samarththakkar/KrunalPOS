@@ -1233,8 +1233,7 @@ button.danger-outline {
   z-index: 150;
   display: grid;
   place-items: center;
-  background: rgba(20, 40, 75, 0.28);
-  backdrop-filter: blur(2px);
+  background: rgba(20, 40, 75, 0.2);
 }
 .loader-card {
   display: flex;
