@@ -28,7 +28,7 @@ import { Head, Field, SearchBox, Pager, useShop, find, Blank } from "./ui";
 import { transliterate } from "./names";
 type Entry = Line & { p: Product };
 export function POS({ visible }: { visible: boolean }) {
-  const { user, products, t, gu, go, show, refresh } = useShop();
+  const { user, products, t, gu, go, show, refresh, notice } = useShop();
   const key = "ksa-pending-" + user.id;
   const [pending, hold] = useState<RequestBill | undefined>(() =>
     JSON.parse(localStorage.getItem(key) || "null"),
@@ -152,7 +152,21 @@ export function POS({ visible }: { visible: boolean }) {
   function add() {
     if (!p || !valid) return;
     const l = { ...proposed, p };
-    set(index < 0 ? [...cart, l] : cart.map((v, i) => (i === index ? l : v)));
+    const next =
+      index < 0 ? [...cart, l] : cart.map((v, i) => (i === index ? l : v));
+    set(next);
+    notice(
+      index < 0
+        ? t(
+            `Added ${l.qty / 1000} ${unitName(l.unit)} ${label(p)}`,
+            `${label(p)} · ${l.qty / 1000} ${unitName(l.unit)} ઉમેર્યા`,
+          )
+        : t(
+            `Updated ${label(p)}`,
+            `${label(p)} માં ફેરફાર સાચવ્યો`,
+          ),
+      "success",
+    );
     resetSearch();
     err("");
   }
@@ -240,6 +254,13 @@ export function POS({ visible }: { visible: boolean }) {
       setCashGiven("");
       setConfirmClear(false);
       latest(bill);
+      notice(
+        t(
+          `Bill #${bill.no} saved (${money(bill.total)})`,
+          `બિલ #${bill.no} સાચવ્યું (${money(bill.total)})`,
+        ),
+        "success",
+      );
       show(bill);
     } catch (e) {
       if (
@@ -590,7 +611,7 @@ export function POS({ visible }: { visible: boolean }) {
       />
       {warning}
       {stale}
-      <div className="split">
+      <div className="stack">
         <div className="panel stack">
           {p ? (
             <>
@@ -660,72 +681,52 @@ export function POS({ visible }: { visible: boolean }) {
               />
               <div className="row between">
                 <h3>
-                  {browse || q
-                    ? t("Products", "વસ્તુઓ")
-                    : t("Quick picks", "ઝડપી પસંદગી")}
+                  {t("Products", "વસ્તુઓ")} ({results.length})
                 </h3>
-                <button
-                  className="link"
-                  onClick={() => {
-                    list(!browse && !q);
-                    search("");
-                    page(0);
-                  }}
-                >
-                  {browse || q
-                    ? t("Close", "બંધ કરો")
-                    : t("Browse all", "બધી વસ્તુઓ")}
-                </button>
+                {q && (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      search("");
+                      page(0);
+                    }}
+                  >
+                    {t("Clear", "સાફ કરો")}
+                  </button>
+                )}
               </div>
-              {browse || q ? (
-                <div>
-                  {results.slice(pg * 6, pg * 6 + 6).map((v) => (
-                    <button
-                      key={v.id}
-                      className="flat list product-pick"
-                      onClick={() => edit(v)}
-                    >
-                      <span className="code">{v.code}</span>
-                      <div className="grow">
+              {results.length > 0 && (
+                <div className="quick-grid">
+                  {results.map((v) => {
+                    const inCart = cart.filter((l) => l.id === v.id);
+                    return (
+                      <button
+                        className={
+                          inCart.length ? "quick-card in-cart" : "quick-card"
+                        }
+                        key={v.id}
+                        onClick={() => edit(v)}
+                      >
                         <b>{label(v)}</b>
                         <small>
-                          {v.weight / 1000} {unitName("kg")} {t("bag", "થેલી")}
+                          {v.code} · {v.weight / 1000} {unitName("kg")}
                         </small>
-                      </div>
-                      <div className="right">
-                        <b>{money(v.bag)}</b>
-                        <small>
-                          {money(v.kg)} / {unitName("kg")}
-                        </small>
-                      </div>
-                    </button>
-                  ))}
-                  <Pager
-                    n={Math.ceil(results.length / 6)}
-                    page={pg}
-                    set={page}
-                  />
-                </div>
-              ) : (
-                <div className="quick-grid">
-                  {active.slice(0, 4).map((v) => (
-                    <button
-                      className="quick-card"
-                      key={v.id}
-                      onClick={() => edit(v)}
-                    >
-                      <b>{label(v)}</b>
-                      <small>
-                        {v.code} · {v.weight / 1000} {unitName("kg")}
-                      </small>
-                      <div className="row between quick-price">
-                        <span>{money(v.bag)}</span>
-                        <small>
-                          {money(v.kg)}/{unitName("kg")}
-                        </small>
-                      </div>
-                    </button>
-                  ))}
+                        <div className="row between quick-price">
+                          <span>{money(v.bag)}</span>
+                          <small>
+                            {money(v.kg)}/{unitName("kg")}
+                          </small>
+                        </div>
+                        {inCart.length > 0 && (
+                          <span className="pill mini-pill">
+                            {inCart
+                              .map((l) => `${l.qty / 1000} ${unitName(l.unit)}`)
+                              .join(" + ")}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               {!results.length && (
@@ -741,7 +742,26 @@ export function POS({ visible }: { visible: boolean }) {
             </>
           )}
         </div>
-        {summary}
+        {!p && cart.length > 0 && (
+          <div className="checkout-bar">
+            <div className="grow">
+              <small>
+                {cart.length} {t("items", "વસ્તુઓ")}
+                {bagTotal > 0 ? ` · ${bagTotal} ${unitName("bag")}` : ""}
+                {kgTotal > 0 ? ` · ${kgTotal} ${unitName("kg")}` : ""}
+              </small>
+              <strong className="total">{money(total)}</strong>
+            </div>
+            <button
+              className="primary"
+              disabled={busy || changed}
+              onClick={review}
+            >
+              {t("Checkout", "ચુકવણી કરો")}
+              <ArrowRight size={18} />
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

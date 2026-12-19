@@ -14,10 +14,11 @@ import {
   RotateCw,
   X,
   ChevronLeft,
+  ChevronRight,
   Menu,
 } from "lucide-react";
 import { api, session, errorText } from "./api";
-import { Context, Field, type Screen } from "./ui";
+import { Context, Field, type Screen, type ToastKind } from "./ui";
 import { type User, type Product, type Bill } from "./model";
 import { Owner, Products, Team } from "./owner";
 import { POS } from "./pos";
@@ -214,15 +215,40 @@ function Shop({
 }) {
   const owner = user.role === "owner",
     t = tr(gu);
-  const [screen, change] = useState<Screen>(owner ? "home" : "pos"),
+  const initial: Screen = owner ? "home" : "pos";
+  const [hist, setHist] = useState<{ stack: Screen[]; idx: number }>({
+      stack: [initial],
+      idx: 0,
+    }),
     [previous, prev] = useState<Screen>("pos"),
     [bill, saved] = useState<Bill>(),
     [products, rows] = useState<Product[]>([]),
-    [msg, notice] = useState(""),
+    [toast, setToast] = useState<{ msg: string; kind: ToastKind; id: number } | null>(null),
     [offline, down] = useState(false),
     [leaving, ask] = useState(false),
     [menuOpen, setMenuOpen] = useState(false);
+  const screen = hist.stack[hist.idx];
+  const canBack = hist.idx > 0;
+  const canForward = hist.idx < hist.stack.length - 1;
   const seq = useRef(0);
+  const toastTimer = useRef<number | undefined>(undefined);
+  function notice(v: string, kind?: ToastKind) {
+    window.clearTimeout(toastTimer.current);
+    if (!v) {
+      setToast(null);
+      return;
+    }
+    const inferred: ToastKind =
+      kind ||
+      (/saved|added|updated|સાચવ|ઉમેર/i.test(v)
+        ? "success"
+        : /error|fail|check|denied|lost|invalid|limit|wait|તપાસો|પરવાનગી|તૂટી|સમસ્યા/i.test(v)
+          ? "error"
+          : "info");
+    setToast({ msg: v, kind: inferred, id: Date.now() });
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   async function refresh() {
     const i = ++seq.current;
     try {
@@ -264,9 +290,26 @@ function Shop({
     document.documentElement.lang = gu ? "gu" : "en";
   }, [gu]);
   function go(v: Screen) {
-    change(v);
-    notice("");
+    setHist((h) => {
+      if (h.stack[h.idx] === v) return h;
+      const next = [...h.stack.slice(0, h.idx + 1), v].slice(-20);
+      return { stack: next, idx: next.length - 1 };
+    });
     ask(false);
+    setMenuOpen(false);
+    document.querySelector("main")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }
+  function stepBack() {
+    if (!canBack) return;
+    setHist((h) => ({ ...h, idx: h.idx - 1 }));
+    setMenuOpen(false);
+    document.querySelector("main")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }
+  function stepForward() {
+    if (!canForward) return;
+    setHist((h) => ({ ...h, idx: h.idx + 1 }));
     setMenuOpen(false);
     document.querySelector("main")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
@@ -352,6 +395,26 @@ function Shop({
         </aside>
         <main>
           <div className="bar">
+            <div className="row nav-arrows">
+              <button
+                type="button"
+                className="plain arrow-btn"
+                aria-label={t("Back", "પાછા")}
+                disabled={!canBack}
+                onClick={stepBack}
+              >
+                <ChevronLeft size={19} />
+              </button>
+              <button
+                type="button"
+                className="plain arrow-btn"
+                aria-label={t("Forward", "આગળ")}
+                disabled={!canForward}
+                onClick={stepForward}
+              >
+                <ChevronRight size={19} />
+              </button>
+            </div>
             <Brand gu={gu} />
             <div className="grow desk">
               {offline ? (
@@ -388,14 +451,6 @@ function Shop({
                 )}{" "}
                 <button onClick={() => refresh().catch(() => {})}>
                   <RotateCw size={16} />
-                </button>
-              </div>
-            )}
-            {msg && (
-              <div role="alert" className="alert row between">
-                {msg}
-                <button className="plain" onClick={() => notice("")}>
-                  <X size={18} />
                 </button>
               </div>
             )}
@@ -481,6 +536,23 @@ function Shop({
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {toast && (
+        <div
+          key={toast.id}
+          role="alert"
+          className={`toast toast-${toast.kind}`}
+        >
+          <span className="grow">{toast.msg}</span>
+          <button
+            type="button"
+            className="plain"
+            aria-label={t("Close", "બંધ કરો")}
+            onClick={() => notice("")}
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
       {leaving && (

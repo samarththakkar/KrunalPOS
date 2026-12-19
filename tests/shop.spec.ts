@@ -53,12 +53,12 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await expect(btn("બિલિંગ")).toBeVisible();
   await expect(btn("English")).toHaveCount(0);
   await p.getByRole("searchbox").fill("001");
-  await p.locator("button.list").first().click();
+  await p.locator("button.quick-card").first().click();
   await p.getByLabel("જથ્થો").fill("2");
   await p.getByLabel("વેચાણ ભાવ").fill("1400");
   await p.getByRole("button", { name: /બિલમાં ઉમેરો/ }).click();
   await p.getByRole("searchbox").fill("002");
-  await p.locator("button.list").first().click();
+  await p.locator("button.quick-card").first().click();
   await p.getByRole("button", { name: /કિલો ·/ }).click();
   await p.getByLabel("જથ્થો").fill("5");
   await p.getByRole("button", { name: /બિલમાં ઉમેરો/ }).click();
@@ -102,7 +102,7 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await expect(p.locator("#root")).toBeHidden();
   await p.emulateMedia({ media: "screen" });
   await btn("નવું બિલ").click();
-  await expect(p.locator(".total")).toContainText("₹0");
+  await expect(p.locator(".checkout-bar")).toHaveCount(0);
   await p.route("**/api/printer", async (r) => {
     await r.fulfill({ json: { host: "192.168.1.20" } });
   });

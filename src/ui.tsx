@@ -11,6 +11,7 @@ import { api, type Translate, errorText } from "./api";
 import type { Bill, Product, User } from "./model";
 export type Screen =
   "home" | "pos" | "products" | "reports" | "team" | "printer" | "receipt";
+export type ToastKind = "success" | "error" | "info";
 export const Context = createContext<{
   t: Translate;
   gu: boolean;
@@ -19,7 +20,7 @@ export const Context = createContext<{
   refresh: () => Promise<Product[]>;
   go: (s: Screen) => void;
   show: (b: Bill) => void;
-  notice: (v: string) => void;
+  notice: (v: string, kind?: ToastKind) => void;
 }>(null!);
 export const useShop = () => useContext(Context);
 export function Head({
