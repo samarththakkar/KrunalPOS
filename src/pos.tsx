@@ -296,11 +296,25 @@ export function POS({ visible }: { visible: boolean }) {
     <div className="panel cart">
       <div className="row between">
         <h2>{t("Current bill", "ચાલુ બિલ")}</h2>
-        <span className="pill">
-          {cart.length} {t("items", "વસ્તુઓ")}
-          {bagTotal > 0 ? ` · ${bagTotal} ${unitName("bag")}` : ""}
-          {kgTotal > 0 ? ` · ${kgTotal} ${unitName("kg")}` : ""}
-        </span>
+        {step ? (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              checkout(false);
+              err("");
+            }}
+          >
+            <Pencil size={14} />
+            {t("Edit bill", "બિલ બદલો")}
+          </button>
+        ) : (
+          <span className="pill">
+            {cart.length} {t("items", "વસ્તુઓ")}
+            {bagTotal > 0 ? ` · ${bagTotal} ${unitName("bag")}` : ""}
+            {kgTotal > 0 ? ` · ${kgTotal} ${unitName("kg")}` : ""}
+          </span>
+        )}
       </div>
       {!cart.length ? (
         <Blank>
@@ -318,8 +332,8 @@ export function POS({ visible }: { visible: boolean }) {
           <div className="entry" key={l.id + l.unit}>
             <button
               className="flat grow"
-              disabled={step}
               onClick={() => {
+                checkout(false);
                 edit(l.p, l.unit);
                 document.querySelector("main")?.scrollTo(0, 0);
                 window.scrollTo(0, 0);
@@ -331,7 +345,7 @@ export function POS({ visible }: { visible: boolean }) {
                   {l.unit === "bag" && l.p.weight
                     ? ` · ${l.p.weight / 1000} ${unitName("kg")}`
                     : ""}{" "}
-                  {!step && <Pencil size={13} />}
+                  <Pencil size={13} />
                 </b>
                 <small>
                   {l.qty / 1000} {unitName(l.unit)} × {money(l.rate)}
@@ -344,15 +358,17 @@ export function POS({ visible }: { visible: boolean }) {
               </div>
               <b>{money(amount(l))}</b>
             </button>
-            {!step && (
-              <button
-                className="plain"
-                aria-label={t("Remove", "કાઢો")}
-                onClick={() => set(cart.filter((i) => i !== l))}
-              >
-                <Trash2 size={17} />
-              </button>
-            )}
+            <button
+              className="plain"
+              aria-label={t("Remove", "કાઢો")}
+              onClick={() => {
+                const next = cart.filter((i) => i !== l);
+                set(next);
+                if (!next.length) checkout(false);
+              }}
+            >
+              <Trash2 size={17} />
+            </button>
           </div>
         ))
       )}
