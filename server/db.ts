@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS users(
  password text not null);
 CREATE TABLE IF NOT EXISTS products(
  id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,gu text not null,
- bag integer not null,kg integer not null,active boolean not null);
+ weight integer not null default 50000,bag integer not null,kg integer not null,active boolean not null);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS weight integer not null default 50000;
 CREATE TABLE IF NOT EXISTS bills(
  no serial primary key,op text unique not null,uid text not null references users,staff text not null,
  date timestamptz not null default now(), items jsonb not null, total bigint not null,

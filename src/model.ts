@@ -9,6 +9,7 @@ export type Product = {
   id: string;
   code: string;
   gu: string;
+  weight: number;
   bag: number;
   kg: number;
   active: boolean;
@@ -23,6 +24,7 @@ export type Line = {
 export type Item = Line & {
   code: string;
   gu: string;
+  weight?: number;
   amount: number;
 };
 export type Payment = { cash: number; online: number; name: string };

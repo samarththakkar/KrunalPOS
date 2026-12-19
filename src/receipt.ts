@@ -8,7 +8,6 @@ export function receiptRows(b?: Bill): Row[] {
   const rule: Row = { l: "", style: "rule" };
   const header: Row[] = [
     { l: "કૃણાલ સેલ્સ એજન્સી", style: "title" },
-    { l: "Krunal Sales Agency", style: "center" },
     rule,
   ];
   if (!b)
@@ -29,12 +28,14 @@ export function receiptRows(b?: Bill): Row[] {
   const rows: Row[] = [
     ...header,
     { l: "બિલ #" + b.no, r: date },
-    { l: "કેશિયર · " + b.staff },
-    rule,
   ];
-  for (const i of b.items)
+  if (b.online && b.name) rows.push({ l: "નામ · " + b.name, style: "bold" });
+  rows.push(rule);
+  for (const i of b.items) {
+    const wt =
+      i.unit === "bag" && i.weight ? ` (${i.weight / 1000} કિલો)` : "";
     rows.push(
-      { l: i.gu, style: "bold" },
+      { l: i.gu + wt, style: "bold" },
       {
         l:
           i.qty / 1000 +
@@ -45,6 +46,7 @@ export function receiptRows(b?: Bill): Row[] {
         r: money(i.amount),
       },
     );
+  }
   const bags =
     b.items.filter((i) => i.unit === "bag").reduce((n, i) => n + i.qty, 0) /
     1000;
@@ -64,13 +66,11 @@ export function receiptRows(b?: Bill): Row[] {
     rule,
   );
   if (b.cash) rows.push({ l: "રોકડ", r: money(b.cash) });
-  if (b.online)
-    rows.push({ l: "ઓનલાઇન", r: money(b.online) }, { l: "ચૂકવનાર · " + b.name });
+  if (b.online) rows.push({ l: "ઓનલાઇન", r: money(b.online) });
   return [
     ...rows,
     rule,
     { l: "આભાર", style: "center" },
-    { l: "વેચાણ રસીદ · GST ટેક્સ ઇન્વૉઇસ નથી", style: "center" },
   ];
 }
 export async function raster(b: Bill | undefined, width: number) {

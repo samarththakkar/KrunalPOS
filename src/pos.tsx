@@ -576,7 +576,10 @@ export function POS({ visible }: { visible: boolean }) {
             <>
               <div className="row between">
                 <div>
-                  <small>{p.code}</small>
+                  <small>
+                    {p.code} · {p.weight / 1000}{" "}
+                    {t("kg per bag", "કિલો પ્રતિ થેલી")}
+                  </small>
                   <h2>{label(p)}</h2>
                 </div>
                 <button className="plain" onClick={resetSearch}>

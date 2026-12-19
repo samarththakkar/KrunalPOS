@@ -249,7 +249,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       {wait || (
         <>
           <div className="overview">
-            <div className="hero">
+            <div className={dashboard ? "hero" : "hero report-hero"}>
               <img src="/fields.svg" alt="" />
               <div className="row between">
                 <span>
@@ -492,7 +492,8 @@ export function Products() {
                 <div className="grow">
                   <b>{p.gu}</b>
                   <small>
-                    {p.code} {!p.active && t("• Inactive", "• બંધ")}
+                    {p.code} · {p.weight / 1000} {t("kg", "કિલો")}{" "}
+                    {!p.active && t("• Inactive", "• બંધ")}
                   </small>
                 </div>
                 <div className="right">
@@ -535,6 +536,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
         id: p?.id,
         code: p ? p.code : "",
         gu: guValue,
+        weight: parseDecimal(String(data.weight), 3),
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
         kg: parseDecimal(String(data.kg)),
@@ -559,7 +561,16 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             value={p ? p.code : nextCode}
             readOnly
           />
-          <label>
+          <Field
+            title={t("Bag weight (kg)", "થેલીનું વજન (કિલો)")}
+            name="weight"
+            inputMode="decimal"
+            maxLength={12}
+            required
+            placeholder="50"
+            defaultValue={p ? String(p.weight / 1000) : "50"}
+          />
+          <label className="span2">
             {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
             <input
               name="gu"

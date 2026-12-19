@@ -82,6 +82,7 @@ const product = z.object({
     .optional()
     .default(""),
   gu: str,
+  weight: positive.optional().default(50000),
   bag: positive,
   kg: positive,
   active: z.boolean(),
@@ -124,11 +125,11 @@ async function write(
     );
     code = String(n).padStart(3, "0");
   }
-  const vals = [code, p.gu, p.bag, p.kg, p.active];
+  const vals = [code, p.gu, p.weight, p.bag, p.kg, p.active];
   const [row] = await q<Product>(
     id
-      ? "update products set code=coalesce(nullif($2,''),code),gu=$3,bag=$4,kg=$5,active=$6 where id=$1 returning *"
-      : "insert into products(code,gu,bag,kg,active) values($1,$2,$3,$4,$5) returning *",
+      ? "update products set code=coalesce(nullif($2,''),code),gu=$3,weight=$4,bag=$5,kg=$6,active=$7 where id=$1 returning *"
+      : "insert into products(code,gu,weight,bag,kg,active) values($1,$2,$3,$4,$5,$6) returning *",
     id ? [id, ...vals] : vals,
   );
   if (!row) throw new Fail(404, "MISSING");
@@ -147,12 +148,13 @@ async function quote(q: Query, ls: RequestBill["lines"]) {
     if (seen.has(l.id + l.unit) || (l.unit === "bag" && l.qty % 1000))
       throw new Fail(400, "QUANTITY");
     seen.add(l.id + l.unit);
-    const { code, gu } = p;
+    const { code, gu, weight } = p;
     if (amount(l) < 1) throw new Fail(400, "AMOUNT");
     return {
       ...l,
       code,
       gu,
+      weight,
       standard: p[l.unit],
       amount: amount(l),
     };
@@ -230,6 +232,7 @@ export function appFor(db: DB) {
             product.parse({
               code: String(i + 1).padStart(3, "0"),
               gu,
+              weight: i === 2 ? 40000 : 50000,
               bag: b * 100,
               kg: k * 100,
               active: true,

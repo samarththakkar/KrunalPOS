@@ -268,6 +268,12 @@ button.chip {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.grid2 {
+  align-items: start;
+}
+.span2 {
+  grid-column: 1 / -1;
+}
 .split,
 .overview {
   grid-template-columns: 1.12fr 1fr;
@@ -762,6 +768,9 @@ button.flat.list {
   .desk {
     display: none !important;
   }
+  .hero.report-hero {
+    display: none !important;
+  }
   aside nav {
     display: flex;
     justify-content: space-around;
@@ -896,7 +905,14 @@ button.flat.list {
     border: 0;
   }
   .grid2 {
-    gap: 10px;
+    gap: 12px;
+  }
+  label,
+  .field {
+    gap: 6px;
+  }
+  form.panel {
+    gap: 16px;
   }
   button {
     padding: 9px 11px;
