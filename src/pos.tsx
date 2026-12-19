@@ -671,36 +671,14 @@ export function POS({ visible }: { visible: boolean }) {
             </>
           ) : (
             <>
-              <SearchBox
-                value={q}
-                onChange={(v) => {
-                  search(v);
-                  page(0);
-                }}
-                placeholder={t(
-                  "Search by name or code",
-                  "વસ્તુનું નામ અથવા કોડ શોધો",
-                )}
-              />
               <div className="row between">
                 <h3>
-                  {t("Products", "વસ્તુઓ")} ({results.length})
+                  {t("Products", "વસ્તુઓ")} ({active.length})
                 </h3>
-                {q && (
-                  <button
-                    className="link"
-                    onClick={() => {
-                      search("");
-                      page(0);
-                    }}
-                  >
-                    {t("Clear", "સાફ કરો")}
-                  </button>
-                )}
               </div>
-              {results.length > 0 && (
+              {active.length > 0 && (
                 <div className="quick-grid">
-                  {results.map((v) => {
+                  {active.map((v) => {
                     const inCart = cart.filter((l) => l.id === v.id);
                     return (
                       <button
@@ -734,7 +712,7 @@ export function POS({ visible }: { visible: boolean }) {
                   })}
                 </div>
               )}
-              {!results.length && (
+              {!active.length && (
                 <Blank>
                   {t("No matching products", "વસ્તુ મળી નથી")}
                   {!active.length && user.role === "owner" && (

@@ -24,27 +24,27 @@ const derive = promisify(scrypt);
 const sessionSecret = process.env.SESSION_SECRET
   ? Buffer.from(process.env.SESSION_SECRET)
   : randomBytes(32);
-function signSession(uid: string) {
+function signSession(uid: string, sid: string) {
   const exp = Date.now() + 12 * 3600 * 1000;
-  const payload = `${uid}.${exp}`;
+  const payload = `${uid}.${sid}.${exp}`;
   const sig = createHmac("sha256", sessionSecret).update(payload).digest("hex");
   return `${payload}.${sig}`;
 }
 function verifySession(raw: string) {
   const parts = raw.split(".");
-  if (parts.length !== 3) return "";
-  const [uid, expStr, sig] = parts;
+  if (parts.length !== 4) return null;
+  const [uid, sid, expStr, sig] = parts;
   const exp = Number(expStr);
-  if (!uid || !Number.isFinite(exp) || exp <= Date.now()) return "";
+  if (!uid || !sid || !Number.isFinite(exp) || exp <= Date.now()) return null;
   const expected = createHmac("sha256", sessionSecret)
-    .update(`${uid}.${expStr}`)
+    .update(`${uid}.${sid}.${expStr}`)
     .digest("hex");
   if (
     sig.length !== expected.length ||
     !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
   )
-    return "";
-  return uid;
+    return null;
+  return { uid, sid };
 }
 async function hash(p: string, salt = randomBytes(16).toString("hex")) {
   return salt + ":" + ((await derive(p, salt, 64)) as Buffer).toString("hex");
@@ -254,7 +254,9 @@ export function appFor(db: DB) {
     const key = await hash(password, row?.password.split(":")[0]);
     if (!row || !timingSafeEqual(Buffer.from(row.password), Buffer.from(key)))
       throw new Fail(401, "LOGIN");
-    const secret = signSession(row.id);
+    const sid = randomBytes(12).toString("hex");
+    await db.query("update users set session_id=$2 where id=$1", [row.id, sid]);
+    const secret = signSession(row.id, sid);
     delete row.password;
     if (req.get("X-KSA") === "native") res.json({ user: row, token: secret });
     else {
@@ -268,20 +270,25 @@ export function appFor(db: DB) {
     }
   });
   api.use(async (req, res, next) => {
-    const uid = verifySession(token(req));
-    const [user] = uid
+    const parsed = verifySession(token(req));
+    const [row] = parsed
       ? await db.query(
-          "select " + fields + " from users where id=$1 and active",
-          [uid],
+          "select " + fields + ",session_id from users where id=$1 and active",
+          [parsed.uid],
         )
       : [];
-    if (!user) throw new Fail(401, "SESSION");
-    res.locals.user = user;
+    if (!row || !row.session_id || row.session_id !== parsed?.sid)
+      throw new Fail(401, "SESSION");
+    delete row.session_id;
+    res.locals.user = row;
     res.locals.local = local(req);
     next();
   });
   api.get("/me", (_, r) => r.json(r.locals.user));
-  api.post("/logout", (_req, res) => {
+  api.post("/logout", async (_req, res) => {
+    await db.query("update users set session_id=null where id=$1", [
+      res.locals.user.id,
+    ]);
     res.clearCookie("ksa").json({ ok: true });
   });
   api.get("/products", async (_, r) =>
@@ -437,20 +444,35 @@ export function appFor(db: DB) {
     res.json({ ok: true });
   });
   api.get("/sales", async (req, res) => {
-    const { from, to, format } = z
+    const { from, to, format, product: productFilter } = z
       .object({
         from: z.iso.date(),
         to: z.iso.date(),
         format: z.enum(["xlsx", "csv"]).optional(),
+        product: productId.optional(),
       })
       .parse(req.query);
     if (from > to) throw new Fail(400, "INVALID");
-    const bills = await db.query<Bill>(
+    const rawBills = await db.query<Bill>(
       "select " +
         cols +
         " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no desc",
       [from + "T00:00:00+05:30", to + "T00:00:00+05:30"],
     );
+    const bills = productFilter
+      ? rawBills
+          .map((b) => {
+            const items = b.items.filter((i) => i.id === productFilter);
+            return items.length
+              ? {
+                  ...b,
+                  items,
+                  total: items.reduce((s, i) => s + i.amount, 0),
+                }
+              : null;
+          })
+          .filter((b): b is Bill => Boolean(b))
+      : rawBills;
     if (format) await exportSales(bills, res, format);
     else res.json(bills);
   });

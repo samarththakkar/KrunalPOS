@@ -175,7 +175,11 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("users/usr_1", { name: "Owner", active: false, role: "owner" }, a, 400, "PATCH");
   await req("users/" + user.id, { ...user, active: false }, a, 200, "PATCH");
   await req("products", undefined, k, 401);
-  assert.equal((await req("logout", {}, a)).ok, true);
+  const a2 = (await req("login", acct)).token;
+  await req("me", undefined, a, 401);
+  assert.equal((await req("me", undefined, a2)).role, "owner");
+  assert.equal((await req("logout", {}, a2)).ok, true);
+  await req("me", undefined, a2, 401);
 });
 test("opt-in status check blocks paper-out, open cover and errors before any receipt bytes", async () => {
   for (const [byte, expected] of [

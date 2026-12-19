@@ -11,6 +11,13 @@
   font-display: swap;
   unicode-range: U+0A80-0AFF, U+20B9, U+200C-200D;
 }
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
 :root {
   --navy: #14284b;
   --ink: #152747;
@@ -994,7 +1001,8 @@ button.flat.list {
     overscroll-behavior-y: contain;
   }
   .quick-grid {
-    max-height: calc(100dvh - 320px);
+    max-height: calc(100dvh - 245px);
+    padding-bottom: 18px;
   }
   aside {
     position: static;
@@ -1192,6 +1200,53 @@ button.danger-outline {
   font-size: 14px;
   font-weight: 700;
   color: var(--navy);
+}
+.quick-price small {
+  white-space: nowrap;
+}
+.head-actions {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.scroll-panel {
+  max-height: calc(100dvh - 285px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
+}
+.item-summary {
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.global-loader {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 130;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(20, 40, 75, 0.25);
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: ksa-spin 0.7s linear infinite;
+}
+@keyframes ksa-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .product-pick {
   align-items: center;

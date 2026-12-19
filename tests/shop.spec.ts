@@ -52,13 +52,11 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   await btn("Sign in").click();
   await expect(btn("બિલિંગ")).toBeVisible();
   await expect(btn("English")).toHaveCount(0);
-  await p.getByRole("searchbox").fill("001");
-  await p.locator("button.quick-card").first().click();
+  await p.locator("button.quick-card", { hasText: "001" }).first().click();
   await p.getByLabel("જથ્થો").fill("2");
   await p.getByLabel("વેચાણ ભાવ").fill("1400");
   await p.getByRole("button", { name: /બિલમાં ઉમેરો/ }).click();
-  await p.getByRole("searchbox").fill("002");
-  await p.locator("button.quick-card").first().click();
+  await p.locator("button.quick-card", { hasText: "002" }).first().click();
   await p.getByRole("button", { name: /કિલો ·/ }).click();
   await p.getByLabel("જથ્થો").fill("5");
   await p.getByRole("button", { name: /બિલમાં ઉમેરો/ }).click();
@@ -155,10 +153,10 @@ test("create staff, bill, recover payment, print, audit and export", async ({
     fullPage: true,
   });
   await owner.getByRole("button", { name: "Reports" }).click();
-  await owner.getByRole("button", { name: "Overrides" }).click();
-  await expect(owner.locator(".list")).toHaveCount(1);
+  await expect(owner.getByRole("button", { name: "PDF" })).toBeVisible();
+  await expect(owner.getByLabel("Product filter")).toBeVisible();
   const download = owner.waitForEvent("download");
-  await owner.getByText("XLSX", { exact: true }).click();
+  await owner.getByRole("button", { name: "Excel" }).click();
   expect((await download).suggestedFilename()).toContain("xlsx");
   await owner.close();
   expect(errors).toEqual([]);

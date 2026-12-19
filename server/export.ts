@@ -27,6 +27,7 @@ export async function exportSales(
     "Bill",
     "Time IST",
     "Cashier",
+    "Products (Qty × Price)",
     "Cash INR",
     "Online INR",
     "Online payer",
@@ -55,8 +56,15 @@ export async function exportSales(
   const safe = (s: string) => (/^\s*[=\-+@\t\r]/.test(s) ? "'" + s : s);
   for (const b of bills) {
     const a = [b.no, stamp(b.date), safe(b.staff)];
+    const summary = b.items
+      .map(
+        (i) =>
+          `${i.gu} (${i.qty / 1000} ${i.unit} × ₹${(i.rate / 100).toFixed(2)} = ₹${(i.amount / 100).toFixed(2)})`,
+      )
+      .join("; ");
     sales.addRow([
       ...a,
+      safe(summary),
       b.cash / 100,
       b.online / 100,
       safe(b.name),

@@ -40,7 +40,22 @@ function App() {
     [setup, first] = useState(false),
     [err, error] = useState(""),
     [working, busy] = useState(false),
+    [loading, setLoading] = useState(false),
     [gu, lang] = useState(localStorage.language === "gu");
+  useEffect(() => {
+    let timer: number | undefined;
+    const onBusy = (e: Event) => {
+      const active = (e as CustomEvent<boolean>).detail;
+      window.clearTimeout(timer);
+      if (active) timer = window.setTimeout(() => setLoading(true), 200);
+      else setLoading(false);
+    };
+    window.addEventListener("ksa-busy", onBusy);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("ksa-busy", onBusy);
+    };
+  }, []);
   async function init() {
     try {
       error("");
@@ -92,15 +107,23 @@ function App() {
   };
   if (user)
     return (
-      <Shop
-        user={user}
-        gu={user.role === "cashier" || gu}
-        toggle={toggle}
-        leave={() => {
-          session("");
-          set(undefined);
-        }}
-      />
+      <>
+        {loading && (
+          <div className="global-loader" role="status" aria-live="polite">
+            <span className="spinner" />
+            <span>{tr(gu)("Please wait…", "રાહ જુઓ…")}</span>
+          </div>
+        )}
+        <Shop
+          user={user}
+          gu={user.role === "cashier" || gu}
+          toggle={toggle}
+          leave={() => {
+            session("");
+            set(undefined);
+          }}
+        />
+      </>
     );
   const t = tr(gu);
   return (

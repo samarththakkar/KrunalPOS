@@ -37,25 +37,20 @@ import {
   parseDecimal,
 } from "./model";
 export function Owner({ dashboard = false }: { dashboard?: boolean }) {
-  const { user, t, gu, go, show, notice } = useShop();
+  const { products: allProducts, t, gu, go, show, notice } = useShop();
   const [from, start] = useState(day()),
     [to, end] = useState(day()),
-    [q, query] = useState(""),
+    [productFilter, setProductFilter] = useState(""),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
-  const url = "sales?from=" + from + "&to=" + to;
+  const url =
+    "sales?from=" +
+    from +
+    "&to=" +
+    to +
+    (productFilter ? "&product=" + encodeURIComponent(productFilter) : "");
   const { data, wait, reload } = useData<Bill[]>(url);
-  const rows = (data || []).filter((b) =>
-    [
-      String(b.no),
-      b.name,
-      b.staff,
-      ...b.items.flatMap((i) => [i.gu, i.code]),
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(q.trim().replace(/^#/, "").toLowerCase()),
-  );
+  const rows = data || [];
   const cash = rows.reduce((a, b) => a + b.cash, 0),
     online = rows.reduce((a, b) => a + b.online, 0),
     total = cash + online;
@@ -95,6 +90,16 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             {dashboard ? stamp(b.date).slice(-5) : stamp(b.date)} · {paid(b)}{" "}
             {b.name}
           </small>
+          {!dashboard && (
+            <small className="item-summary">
+              {b.items
+                .map(
+                  (i) =>
+                    `${i.gu} (${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)})`,
+                )
+                .join(", ")}
+            </small>
+          )}
         </div>
         <div className="right">
           <b>{money(tab === 1 ? b.online : b.total)}</b>
@@ -174,9 +179,67 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       a.href = URL.createObjectURL(blob);
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      notice(t("Excel report downloaded.", "Excel અહેવાલ ડાઉનલોડ થયો."), "success");
     } catch (e) {
-      notice(errorText(e, t));
+      notice(errorText(e, t), "error");
     }
+  }
+  function exportPdf() {
+    if (!rows.length) {
+      notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
+      return;
+    }
+    const chosen = allProducts.find((p) => p.id === productFilter);
+    const escHtml = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const bodyRows = rows
+      .flatMap((b) =>
+        b.items.map(
+          (i) => `<tr>
+            <td>#${b.no}</td>
+            <td>${escHtml(stamp(b.date))}</td>
+            <td>${escHtml(b.name || b.staff)}</td>
+            <td>${escHtml(i.gu)}</td>
+            <td>${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"}</td>
+            <td style="text-align:right">${escHtml(money(i.rate))}</td>
+            <td style="text-align:right">${escHtml(money(i.amount))}</td>
+          </tr>`,
+        ),
+      )
+      .join("");
+    const grand = rows.reduce((s, b) => s + b.total, 0);
+    const html = `<!doctype html><html lang="gu"><head><meta charset="utf-8"/><title>Krunal Sales Report</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { font-family: "Noto Sans Gujarati", Inter, sans-serif; color: #152747; margin: 0; }
+  h1 { text-align: center; margin: 0 0 4px; font-size: 20px; }
+  p { text-align: center; margin: 0 0 12px; color: #586885; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid #d5dce7; padding: 6px 8px; text-align: left; }
+  th { background: #14284b; color: #fff; }
+  tfoot td { font-weight: 700; background: #f3f6fb; }
+</style></head><body>
+  <h1>કૃણાલ સેલ્સ એજન્સી</h1>
+  <p>${escHtml(from)} to ${escHtml(to)}${chosen ? ` · ${escHtml(chosen.gu)}` : ""}</p>
+  <table>
+    <thead><tr><th>Bill</th><th>Date</th><th>Customer / Staff</th><th>Product</th><th>Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>${bodyRows}</tbody>
+    <tfoot><tr><td colspan="6" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>
+  </table>
+  <script>window.onload=()=>setTimeout(()=>{window.print();},150);</script>
+</body></html>`;
+    const win = window.open("", "_blank");
+    if (!win) {
+      notice(t("Allow pop-ups to export PDF.", "PDF માટે પોપ-અપ પરવાનગી આપો."), "error");
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   }
   return (
     <>
@@ -221,35 +284,47 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 pg(0);
               }}
             />
+            <label className="span2">
+              {t("Product filter", "વસ્તુ પસંદ કરો")}
+              <select
+                value={productFilter}
+                onChange={(e) => {
+                  setProductFilter(e.target.value);
+                  pg(0);
+                }}
+              >
+                <option value="">
+                  {t("All products", "બધી વસ્તુઓ")}
+                </option>
+                {allProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.gu} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <div className="row wrap">
-            <small className="grow">
-              {t("Export full date range", "પસંદ કરેલી બધી તારીખોની નિકાસ")}
-            </small>
-            {["xlsx", "csv"].map((x) => (
-              <button key={x} disabled={!data} onClick={() => download(x)}>
-                <Download size={16} />
-                {x.toUpperCase()}
-              </button>
-            ))}
+          <div className="grid2">
+            <button disabled={!data} onClick={() => download("xlsx")}>
+              <Download size={16} />
+              {t("Excel", "Excel")}
+            </button>
+            <button
+              className="primary"
+              disabled={!data}
+              onClick={exportPdf}
+            >
+              <Download size={16} />
+              {t("PDF", "PDF")}
+            </button>
           </div>
-          <SearchBox
-            value={q}
-            onChange={(v) => {
-              query(v);
-              pg(0);
-            }}
-            placeholder={t(
-              "Bill, payer, product or cashier",
-              "બિલ, નામ, વસ્તુ કે કેશિયર",
-            )}
-          />
         </div>
       )}
       {wait || (
         <>
+          {dashboard && (
           <div className="overview">
-            <div className={dashboard ? "hero" : "hero report-hero"}>
+            <div className="hero">
               <img src="/fields.svg" alt="" />
               <div className="row between">
                 <span>
@@ -312,6 +387,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
               ))}
             </div>
           </div>
+          )}
           <div className="panel">
             {dashboard ? (
               <div className="row between">
@@ -321,39 +397,29 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 </button>
               </div>
             ) : (
-              <div className="row wrap">
-                {[
-                  t("Bills", "બિલ"),
-                  t("Online", "ઓનલાઇન"),
-                  t("Overrides", "ભાવ ફેરફાર"),
-                  t("Products", "વસ્તુઓ"),
-                  t("Staff", "સ્ટાફ"),
-                ].map((v, i) => (
-                  <button
-                    className="small"
-                    key={i}
-                    aria-pressed={tab === i}
-                    onClick={() => {
-                      select(i);
-                      pg(0);
-                    }}
-                  >
-                    {v}
-                  </button>
-                ))}
+              <div className="row between">
+                <h2>
+                  {t("Bills", "બિલ")} ({rows.length})
+                </h2>
+                <b>{money(total)}</b>
               </div>
             )}
-            {groups[tab].length ? (
-              groups[tab].slice(page * 15, page * 15 + (dashboard ? 5 : 15))
-            ) : (
-              <Blank>
-                <ReceiptText size={30} />
-                {t("No matching sales", "વેચાણ મળ્યું નથી")}
-              </Blank>
-            )}
+            <div className={dashboard ? "" : "scroll-panel"}>
+              {groups[dashboard ? tab : 0].length ? (
+                groups[dashboard ? tab : 0].slice(
+                  page * 15,
+                  page * 15 + (dashboard ? 5 : 15),
+                )
+              ) : (
+                <Blank>
+                  <ReceiptText size={30} />
+                  {t("No matching sales", "વેચાણ મળ્યું નથી")}
+                </Blank>
+              )}
+            </div>
             {!dashboard && (
               <Pager
-                n={Math.ceil(groups[tab].length / 15)}
+                n={Math.ceil(groups[0].length / 15)}
                 page={page}
                 set={pg}
               />
@@ -432,10 +498,21 @@ export function Products() {
               {t("Cancel", "રદ કરો")}
             </button>
           ) : (
-            <button className="accent" onClick={() => edit(null)}>
-              <Plus size={16} />
-              {t("Add product", "વસ્તુ ઉમેરો")}
-            </button>
+            <div className="row head-actions">
+              <button
+                className="small"
+                onClick={() => {
+                  mode(true);
+                  freeze(products);
+                }}
+              >
+                {t("Bulk prices", "સામૂહિક ભાવ")}
+              </button>
+              <button className="accent small" onClick={() => edit(null)}>
+                <Plus size={16} />
+                {t("Add product", "વસ્તુ ઉમેરો")}
+              </button>
+            </div>
           )
         }
       />
@@ -449,7 +526,7 @@ export function Products() {
               page(0);
             }}
           />
-          {bulk ? (
+          {bulk && (
             <button
               className="primary"
               disabled={busy || !Object.keys(rates).length}
@@ -457,18 +534,9 @@ export function Products() {
             >
               {t("Save rates", "ભાવ સાચવો")}
             </button>
-          ) : (
-            <button
-              onClick={() => {
-                mode(true);
-                freeze(products);
-              }}
-            >
-              {t("Bulk prices", "સામૂહિક ભાવ")}
-            </button>
           )}
         </div>
-        <div>
+        <div className="scroll-panel">
           {all.slice(pg * 12, pg * 12 + 12).map((p) =>
             bulk ? (
               <div key={p.id} className="list rategrid">

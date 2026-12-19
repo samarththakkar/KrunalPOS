@@ -14,7 +14,8 @@ CREATE SEQUENCE IF NOT EXISTS product_id_seq;
 CREATE TABLE IF NOT EXISTS users(
  id text primary key default 'usr_' || nextval('user_id_seq')::text, mobile text unique not null, name text not null,
  role text not null check(role in ('owner','cashier')),active boolean not null default true,
- password text not null);
+ password text not null, session_id text);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_id text;
 CREATE TABLE IF NOT EXISTS products(
  id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,gu text not null,
  weight integer not null default 50000,bag integer not null,kg integer not null,active boolean not null);

@@ -4,8 +4,13 @@ export const origin = native
   ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")
   : "";
 let token = "";
+let pendingRequests = 0;
 export function session(value: string) {
   token = value;
+}
+function notifyBusy(delta: number) {
+  pendingRequests = Math.max(0, pendingRequests + delta);
+  window.dispatchEvent(new CustomEvent("ksa-busy", { detail: pendingRequests > 0 }));
 }
 export async function api<T = any>(
   path: string,
@@ -13,22 +18,27 @@ export async function api<T = any>(
   method = body ? "POST" : "GET",
 ): Promise<T> {
   if (native && !/^https:\/\/[^/]+$/.test(origin)) throw Error("CONFIG");
-  const r = await fetch(origin + "/api/" + path, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "X-KSA": native ? "native" : "web",
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(path.startsWith("printer") ? 24000 : 15000),
-  });
-  if (!r.ok) {
-    const msg = await r.json().catch(() => ({ error: "SERVER" }));
-    if (msg.error === "SESSION") window.dispatchEvent(new Event("expired"));
-    throw Error(msg.error);
+  notifyBusy(1);
+  try {
+    const r = await fetch(origin + "/api/" + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "X-KSA": native ? "native" : "web",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(path.startsWith("printer") ? 24000 : 15000),
+    });
+    if (!r.ok) {
+      const msg = await r.json().catch(() => ({ error: "SERVER" }));
+      if (msg.error === "SESSION") window.dispatchEvent(new Event("expired"));
+      throw Error(msg.error);
+    }
+    return path.includes("&format=") ? ((await r.blob()) as T) : r.json();
+  } finally {
+    notifyBusy(-1);
   }
-  return path.includes("&format=") ? ((await r.blob()) as T) : r.json();
 }
 export type Translate = (english: string, gujarati: string) => string;
 export function errorText(e: unknown, t: Translate) {
