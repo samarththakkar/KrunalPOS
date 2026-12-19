@@ -79,9 +79,12 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
     password: "some-test-password",
     demo: true,
   };
+  assert.equal((await req("status")).setup, true);
   await req("setup", acct);
+  assert.equal((await req("status")).setup, false);
   await req("setup", acct, "", 403);
   const a = (await req("login", acct)).token;
+  assert.equal((await req("me", undefined, a)).role, "owner");
   const who = { ...acct, mobile: "+91 98765 43211", name: "કેશિયર", role: "cashier" };
   const user = await req("users", who, a);
   assert.match(user.id, /^usr_\d+$/);
@@ -97,9 +100,15 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("users", { ...acct, mobile: "9876543213", role: "cashier" }, k, 403);
   await req("printer/configure", { host: "192.168.1.55", check: true }, k, 403);
   await req("printer/configure", { host: "127.0.0.1", check: true }, a, 400);
+  await req("printer/configure", { host: "", check: false }, a);
+  assert.equal(
+    (await req("printer/", { width: 576, cut: false }, k)).status,
+    "UNCONFIGURED",
+  );
   await req("printer/configure", { host: "192.168.1.55", check: true }, a);
   assert.equal((await req("printer", undefined, k)).host, "192.168.1.55");
   await req("users", undefined, k, 403);
+  assert.equal((await req("users", undefined, a)).length, 3);
   await req("sales", undefined, k, 403);
   await req("products", {}, k, 403);
   const [p] = await req("products", undefined, a);
@@ -137,6 +146,10 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
     a,
   );
   assert.equal(autoProduct.code, "013");
+  await req("prices", [{ ...autoProduct, kg: 3500 }], k, 403);
+  await req("prices", [{ ...autoProduct, kg: 3500 }], a);
+  const afterPrices = await req("products", undefined, a);
+  assert.equal(afterPrices.find((x: any) => x.id === autoProduct.id).kg, 3500);
   await req("bills", { ...order, op: "op_test000002" }, k, 409);
   assert.equal((await req("bills", order, k)).items[0].standard, p.kg);
   assert.equal((await req("last", undefined, k)).no, b.no);
@@ -151,6 +164,7 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("users/usr_1", { name: "Owner", active: false, role: "owner" }, a, 400, "PATCH");
   await req("users/" + user.id, { ...user, active: false }, a, 200, "PATCH");
   await req("products", undefined, k, 401);
+  assert.equal((await req("logout", {}, a)).ok, true);
 });
 test("opt-in status check blocks paper-out, open cover and errors before any receipt bytes", async () => {
   for (const [byte, expected] of [
