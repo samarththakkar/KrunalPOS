@@ -165,6 +165,8 @@ export function appFor(db: DB) {
   const app = express(),
     api = express.Router();
   app.disable("x-powered-by");
+  if (process.env.SECURE_COOKIE === "true" || process.env.RENDER === "true")
+    app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.set({
       "X-Content-Type-Options": "nosniff",

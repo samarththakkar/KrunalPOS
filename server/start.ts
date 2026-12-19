@@ -21,9 +21,12 @@ const postgres = process.env.DATABASE_URL
 const host = process.env.HOST || "127.0.0.1",
   port = Number(process.env.PORT || 4387);
 const { TLS_KEY, TLS_CERT } = process.env;
+const behindProxy =
+  process.env.SECURE_COOKIE === "true" || process.env.RENDER === "true";
 if (
   !["127.0.0.1", "::1", "localhost"].includes(host) &&
-  !(TLS_CERT && TLS_KEY)
+  !(TLS_CERT && TLS_KEY) &&
+  !behindProxy
 ) {
   throw Error(
     "Use TLS_CERT and TLS_KEY for a network listener. Default mode is local only.",
