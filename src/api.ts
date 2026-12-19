@@ -45,8 +45,8 @@ export function errorText(e: unknown, t: Translate) {
   const m = e instanceof Error ? e.message : "";
   const message: Record<string, string> = {
     LOGIN: t(
-      "Check your mobile number and password.",
-      "મોબાઇલ નંબર અને પાસવર્ડ તપાસો.",
+      "Incorrect mobile number or password. Please try again.",
+      "મોબાઇલ નંબર અથવા પાસવર્ડ ખોટો છે. ફરી પ્રયાસ કરો.",
     ),
     CONFIG: t(
       "Set the HTTPS shop address before building the phone app.",

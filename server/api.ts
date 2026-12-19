@@ -246,7 +246,9 @@ export function appFor(db: DB) {
     res.json({ ok: true });
   });
   api.post("/login", limit, async (req, res) => {
-    const { mobile: num, password } = credentials.parse(req.body);
+    const { mobile: num, password } = z
+      .object({ mobile, password: z.string().min(1).max(120) })
+      .parse(req.body);
     const [row] = await db.query(
       "select " + fields + ",password from users where mobile=$1 and active",
       [num],

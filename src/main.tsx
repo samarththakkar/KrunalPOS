@@ -105,15 +105,25 @@ function App() {
     localStorage.language = gu ? "en" : "gu";
     lang(!gu);
   };
+  const t = tr(gu);
+  const loader = (working || loading || !ready) && (
+    <div className="loader-overlay" role="status" aria-live="polite">
+      <div className="loader-card">
+        <span className="loader-circle" />
+        <span>
+          {working
+            ? t("Signing in…", "લૉગિન થઈ રહ્યું છે…")
+            : !ready
+              ? t("Connecting…", "જોડાઈ રહ્યું છે…")
+              : t("Please wait…", "રાહ જુઓ…")}
+        </span>
+      </div>
+    </div>
+  );
   if (user)
     return (
       <>
-        {loading && (
-          <div className="global-loader" role="status" aria-live="polite">
-            <span className="spinner" />
-            <span>{tr(gu)("Please wait…", "રાહ જુઓ…")}</span>
-          </div>
-        )}
+        {loading && loader}
         <Shop
           user={user}
           gu={user.role === "cashier" || gu}
@@ -125,9 +135,9 @@ function App() {
         />
       </>
     );
-  const t = tr(gu);
   return (
     <div className="auth">
+      {loader}
       <section className="splash">
         <Brand gu={gu} />
         <div>
@@ -187,9 +197,13 @@ function App() {
               title={t("Password", "પાસવર્ડ")}
               type="password"
               name="password"
-              minLength={8}
+              minLength={setup ? 8 : undefined}
               required
-              placeholder={t("At least 8 characters", "ઓછામાં ઓછા 8 અક્ષર")}
+              placeholder={
+                setup
+                  ? t("At least 8 characters", "ઓછામાં ઓછા 8 અક્ષર")
+                  : t("Enter your password", "પાસવર્ડ લખો")
+              }
               autoComplete={setup ? "new-password" : "current-password"}
             />
             {setup && (
@@ -203,18 +217,20 @@ function App() {
             )}
             <button className="primary" disabled={working}>
               {working
-                ? "…"
+                ? t("Signing in…", "રાહ જુઓ…")
                 : setup
                   ? t("Create account", "ખાતું બનાવો")
                   : t("Sign in", "લૉગિન કરો")}
-              <ArrowRight size={18} />
+              {!working && <ArrowRight size={18} />}
             </button>
             {err && (
-              <div role="alert" className="error">
-                {err}{" "}
-                <button type="button" onClick={init}>
-                  <RotateCw size={16} />
-                </button>
+              <div role="alert" className="error row between">
+                <span>{err}</span>
+                {err.includes("Connection") || err.includes("કનેક્શન") ? (
+                  <button type="button" onClick={init}>
+                    <RotateCw size={16} />
+                  </button>
+                ) : null}
               </div>
             )}
           </form>
