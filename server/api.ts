@@ -449,20 +449,28 @@ export function appFor(db: DB) {
         from: z.iso.date(),
         to: z.iso.date(),
         format: z.enum(["xlsx", "csv"]).optional(),
-        product: productId.optional(),
+        product: z.string().trim().max(2000).optional(),
       })
       .parse(req.query);
     if (from > to) throw new Fail(400, "INVALID");
+    const selectedIds = productFilter
+      ? productFilter
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    for (const id of selectedIds) productId.parse(id);
+    const idSet = new Set(selectedIds);
     const rawBills = await db.query<Bill>(
       "select " +
         cols +
         " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no desc",
       [from + "T00:00:00+05:30", to + "T00:00:00+05:30"],
     );
-    const bills = productFilter
+    const bills = idSet.size
       ? rawBills
           .map((b) => {
-            const items = b.items.filter((i) => i.id === productFilter);
+            const items = b.items.filter((i) => idSet.has(i.id));
             return items.length
               ? {
                   ...b,

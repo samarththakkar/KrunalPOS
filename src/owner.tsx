@@ -40,7 +40,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   const { products: allProducts, t, gu, go, show, notice } = useShop();
   const [from, start] = useState(day()),
     [to, end] = useState(day()),
-    [productFilter, setProductFilter] = useState(""),
+    [selectedProducts, setSelectedProducts] = useState<string[]>([]),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
   const url =
@@ -48,7 +48,15 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     from +
     "&to=" +
     to +
-    (productFilter ? "&product=" + encodeURIComponent(productFilter) : "");
+    (selectedProducts.length
+      ? "&product=" + encodeURIComponent(selectedProducts.join(","))
+      : "");
+  function toggleProduct(id: string) {
+    setSelectedProducts((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+    pg(0);
+  }
   const { data, wait, reload } = useData<Bill[]>(url);
   const rows = data || [];
   const cash = rows.reduce((a, b) => a + b.cash, 0),
@@ -95,7 +103,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
               {b.items
                 .map(
                   (i) =>
-                    `${i.gu} (${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)})`,
+                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
                 )
                 .join(", ")}
             </small>
@@ -189,9 +197,10 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
       return;
     }
-    const chosen = allProducts.find((p) => p.id === productFilter);
+    const chosen = allProducts.filter((p) => selectedProducts.includes(p.id));
     const escHtml = (s: string) =>
       s
+        .normalize("NFC")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -204,6 +213,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             <td>${escHtml(stamp(b.date))}</td>
             <td>${escHtml(b.name || b.staff)}</td>
             <td>${escHtml(i.gu)}</td>
+            <td>${i.weight ? `${i.weight / 1000} kg` : "—"}</td>
             <td>${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"}</td>
             <td style="text-align:right">${escHtml(money(i.rate))}</td>
             <td style="text-align:right">${escHtml(money(i.amount))}</td>
@@ -212,10 +222,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       )
       .join("");
     const grand = rows.reduce((s, b) => s + b.total, 0);
+    const chosenLabel = chosen.length
+      ? " · " + chosen.map((p) => `${p.gu} (${p.weight / 1000} kg)`).join(", ")
+      : "";
     const html = `<!doctype html><html lang="gu"><head><meta charset="utf-8"/><title>Krunal Sales Report</title>
 <style>
-  @page { size: A4; margin: 12mm; }
-  body { font-family: "Noto Sans Gujarati", Inter, sans-serif; color: #152747; margin: 0; }
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: "Noto Sans Gujarati", "Kohinoor Gujarati", "Gujarati Sangam MN", Inter, sans-serif; color: #152747; margin: 0; }
   h1 { text-align: center; margin: 0 0 4px; font-size: 20px; }
   p { text-align: center; margin: 0 0 12px; color: #586885; font-size: 13px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -224,13 +237,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   tfoot td { font-weight: 700; background: #f3f6fb; }
 </style></head><body>
   <h1>કૃણાલ સેલ્સ એજન્સી</h1>
-  <p>${escHtml(from)} to ${escHtml(to)}${chosen ? ` · ${escHtml(chosen.gu)}` : ""}</p>
+  <p>${escHtml(from)} to ${escHtml(to)}${escHtml(chosenLabel)}</p>
   <table>
-    <thead><tr><th>Bill</th><th>Date</th><th>Customer / Staff</th><th>Product</th><th>Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Total</th></tr></thead>
+    <thead><tr><th>Bill</th><th>Date</th><th>Customer / Staff</th><th>Product Name</th><th>Weight</th><th>Quantity</th><th style="text-align:right">Price</th><th style="text-align:right">Total</th></tr></thead>
     <tbody>${bodyRows}</tbody>
-    <tfoot><tr><td colspan="6" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>
+    <tfoot><tr><td colspan="7" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>
   </table>
-  <script>window.onload=()=>setTimeout(()=>{window.print();},150);</script>
+  <script>window.onload=()=>setTimeout(()=>{window.print();},200);</script>
 </body></html>`;
     const win = window.open("", "_blank");
     if (!win) {
@@ -284,25 +297,40 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 pg(0);
               }}
             />
-            <label className="span2">
-              {t("Product filter", "વસ્તુ પસંદ કરો")}
-              <select
-                value={productFilter}
-                onChange={(e) => {
-                  setProductFilter(e.target.value);
-                  pg(0);
-                }}
-              >
-                <option value="">
+            <div className="span2 field">
+              <div className="row between">
+                <span>{t("Product filter", "વસ્તુ પસંદ કરો")}</span>
+                {selectedProducts.length > 0 && (
+                  <small>
+                    {selectedProducts.length} {t("selected", "પસંદ")}
+                  </small>
+                )}
+              </div>
+              <div className="chip-scroll">
+                <button
+                  type="button"
+                  className="small"
+                  aria-pressed={selectedProducts.length === 0}
+                  onClick={() => {
+                    setSelectedProducts([]);
+                    pg(0);
+                  }}
+                >
                   {t("All products", "બધી વસ્તુઓ")}
-                </option>
+                </button>
                 {allProducts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.gu} ({p.code})
-                  </option>
+                  <button
+                    type="button"
+                    key={p.id}
+                    className="small"
+                    aria-pressed={selectedProducts.includes(p.id)}
+                    onClick={() => toggleProduct(p.id)}
+                  >
+                    {p.gu} · {p.weight / 1000} {t("kg", "કિલો")}
+                  </button>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
           </div>
           <div className="grid2">
             <button disabled={!data} onClick={() => download("xlsx")}>

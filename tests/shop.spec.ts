@@ -154,7 +154,8 @@ test("create staff, bill, recover payment, print, audit and export", async ({
   });
   await owner.getByRole("button", { name: "Reports" }).click();
   await expect(owner.getByRole("button", { name: "PDF" })).toBeVisible();
-  await expect(owner.getByLabel("Product filter")).toBeVisible();
+  await expect(owner.getByText("Product filter")).toBeVisible();
+  await expect(owner.getByRole("button", { name: "All products" })).toBeVisible();
   const download = owner.waitForEvent("download");
   await owner.getByRole("button", { name: "Excel" }).click();
   expect((await download).suggestedFilename()).toContain("xlsx");

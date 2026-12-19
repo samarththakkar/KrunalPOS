@@ -7,84 +7,76 @@ export async function exportSales(
   format: string,
 ) {
   const wb = new ExcelJS.Workbook();
-  function sheet(name: string, headers: string[]) {
+  const guFont = { name: "Noto Sans Gujarati", size: 11 };
+  function sheet(name: string, cols: [string, number][]) {
     const s = wb.addWorksheet(name, {
       views: [{ state: "frozen", ySplit: 1 }],
     });
-    s.columns = headers.map((h) => ({
-      header: h,
-      width: Math.max(16, h.length + 4),
-    }));
-    s.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
-    s.getRow(1).fill = {
+    s.columns = cols.map(([header, width]) => ({ header, width }));
+    const headerRow = s.getRow(1);
+    headerRow.font = { ...guFont, bold: true, color: { argb: "FFFFFFFF" } };
+    headerRow.fill = {
       type: "pattern",
       pattern: "solid",
       fgColor: { argb: "FF182749" },
     };
+    headerRow.height = 24;
     return s;
   }
   const sales = sheet("Sales", [
-    "Bill",
-    "Time IST",
-    "Cashier",
-    "Products (Qty × Price)",
-    "Cash INR",
-    "Online INR",
-    "Online payer",
-    "Total INR",
-  ]);
-  const items = sheet("Items", [
-    "Bill",
-    "Code",
-    "Product",
-    "Bag weight kg",
-    "Unit",
-    "Quantity",
-    "Standard INR",
-    "Sold INR",
-    "Change INR",
-    "Amount INR",
+    ["Bill", 10],
+    ["Time IST", 20],
+    ["Cashier", 20],
+    ["Product Name", 28],
+    ["Bag Weight (kg)", 15],
+    ["Unit", 10],
+    ["Quantity", 12],
+    ["Price INR", 14],
+    ["Item Total INR", 16],
+    ["Cash INR", 14],
+    ["Online INR", 14],
+    ["Online Payer", 22],
+    ["Bill Total INR", 16],
   ]);
   const pay = sheet("Payments", [
-    "Bill",
-    "Time IST",
-    "Cashier",
-    "Method",
-    "Amount INR",
-    "Payer",
+    ["Bill", 10],
+    ["Time IST", 20],
+    ["Cashier", 20],
+    ["Method", 12],
+    ["Amount INR", 15],
+    ["Payer", 22],
   ]);
-  const safe = (s: string) => (/^\s*[=\-+@\t\r]/.test(s) ? "'" + s : s);
+  const safe = (s: string) => {
+    const norm = (s || "").normalize("NFC");
+    return /^\s*[=\-+@\t\r]/.test(norm) ? "'" + norm : norm;
+  };
   for (const b of bills) {
     const a = [b.no, stamp(b.date), safe(b.staff)];
-    const summary = b.items
-      .map(
-        (i) =>
-          `${i.gu} (${i.qty / 1000} ${i.unit} × ₹${(i.rate / 100).toFixed(2)} = ₹${(i.amount / 100).toFixed(2)})`,
-      )
-      .join("; ");
-    sales.addRow([
-      ...a,
-      safe(summary),
-      b.cash / 100,
-      b.online / 100,
-      safe(b.name),
-      b.total / 100,
-    ]);
-    for (const i of b.items)
-      items.addRow([
-        b.no,
-        safe(i.code),
+    b.items.forEach((i, idx) => {
+      const row = sales.addRow([
+        ...a,
         safe(i.gu),
-        (i.weight || 0) / 1000,
-        i.unit,
+        i.weight ? i.weight / 1000 : "",
+        i.unit === "bag" ? "Bag" : "kg",
         i.qty / 1000,
-        i.standard / 100,
         i.rate / 100,
-        (i.rate - i.standard) / 100,
         i.amount / 100,
+        idx === 0 ? b.cash / 100 : "",
+        idx === 0 ? b.online / 100 : "",
+        idx === 0 ? safe(b.name) : "",
+        idx === 0 ? b.total / 100 : "",
       ]);
-    if (b.cash) pay.addRow([...a, "Cash", b.cash / 100, ""]);
-    if (b.online) pay.addRow([...a, "Online", b.online / 100, safe(b.name)]);
+      row.font = guFont;
+      row.height = 21;
+    });
+    if (b.cash) {
+      const r = pay.addRow([...a, "Cash", b.cash / 100, ""]);
+      r.font = guFont;
+    }
+    if (b.online) {
+      const r = pay.addRow([...a, "Online", b.online / 100, safe(b.name)]);
+      r.font = guFont;
+    }
   }
   res.attachment("Krunal-sales." + format);
   if (format === "csv") {

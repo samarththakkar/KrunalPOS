@@ -1218,6 +1218,15 @@ button.danger-outline {
   margin-top: 2px;
   line-height: 1.35;
 }
+.chip-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 140px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 0;
+}
 .global-loader {
   position: fixed;
   top: calc(14px + env(safe-area-inset-top));
