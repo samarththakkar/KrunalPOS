@@ -84,7 +84,7 @@ const product = z.object({
   gu: str,
   weight: positive.optional().default(50000),
   bag: positive,
-  kg: positive,
+  kg: z.number().int().nonnegative().max(100000000),
   active: z.boolean(),
 });
 const userId = z.string().regex(/^usr_[a-z0-9]+$/);
@@ -145,7 +145,11 @@ async function quote(q: Query, ls: RequestBill["lines"]) {
     const p = rows.find((p) => p.id === l.id);
     if (!p || (l.standard !== undefined && p[l.unit] !== l.standard))
       throw new Fail(409, "STALE");
-    if (seen.has(l.id + l.unit) || (l.unit === "bag" && l.qty % 1000))
+    if (
+      seen.has(l.id + l.unit) ||
+      (l.unit === "bag" && l.qty % 1000) ||
+      (l.unit === "kg" && p.kg < 1)
+    )
       throw new Fail(400, "QUANTITY");
     seen.add(l.id + l.unit);
     const { code, gu, weight } = p;

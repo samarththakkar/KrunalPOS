@@ -136,10 +136,11 @@ export function POS({ visible }: { visible: boolean }) {
         .catch(() => {});
   }, [visible]);
   function edit(v: Product, u: Line["unit"] = "bag") {
-    const line = cart.find((l) => l.id === v.id && l.unit === u);
+    const safeUnit = u === "kg" && v.kg <= 0 ? "bag" : u;
+    const line = cart.find((l) => l.id === v.id && l.unit === safeUnit);
     choose(v);
-    select(u);
-    rate(String((line?.rate ?? v[u]) / 100));
+    select(safeUnit);
+    rate(String((line?.rate ?? v[safeUnit]) / 100));
     num(String(line ? line.qty / 1000 : 1));
     err("");
   }
@@ -627,17 +628,19 @@ export function POS({ visible }: { visible: boolean }) {
                   <X />
                 </button>
               </div>
-              <div className="tabs">
-                {(["bag", "kg"] as const).map((u) => (
-                  <button
-                    key={u}
-                    aria-pressed={unit === u}
-                    onClick={() => edit(p, u)}
-                  >
-                    {unitName(u)} · {money(p[u])}
-                  </button>
-                ))}
-              </div>
+              {p.kg > 0 && (
+                <div className="tabs">
+                  {(["bag", "kg"] as const).map((u) => (
+                    <button
+                      key={u}
+                      aria-pressed={unit === u}
+                      onClick={() => edit(p, u)}
+                    >
+                      {unitName(u)} · {money(p[u])}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="grid2">
                 <Field
                   title={t("Quantity", "જથ્થો")}
@@ -714,7 +717,9 @@ export function POS({ visible }: { visible: boolean }) {
                         <div className="row between quick-price">
                           <span>{money(v.bag)}</span>
                           <small>
-                            {money(v.kg)}/{unitName("kg")}
+                            {v.kg > 0
+                              ? `${money(v.kg)}/${unitName("kg")}`
+                              : t("Bag only", "ફક્ત થેલી")}
                           </small>
                         </div>
                         {inCart.length > 0 && (

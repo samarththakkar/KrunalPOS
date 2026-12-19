@@ -388,15 +388,18 @@ export function Products() {
     [snapshot, freeze] = useState<Product[]>([]);
   const all = find(bulk ? snapshot : products, q);
   const get = (p: Product, k: "bag" | "kg") =>
-    rates[p.id + k] ?? String(p[k] / 100);
+    rates[p.id + k] ?? (k === "kg" && p.kg === 0 ? "" : String(p[k] / 100));
   async function save() {
     const changed = snapshot
       .filter((v) => rates[v.id + "bag"] != null || rates[v.id + "kg"] != null)
-      .map((p) => ({
-        ...p,
-        bag: parseDecimal(get(p, "bag")),
-        kg: parseDecimal(get(p, "kg")),
-      }));
+      .map((p) => {
+        const kgText = get(p, "kg").trim();
+        return {
+          ...p,
+          bag: parseDecimal(get(p, "bag")),
+          kg: kgText ? parseDecimal(kgText) : 0,
+        };
+      });
     if (!changed.length) return;
     wait(true);
     try {
@@ -499,7 +502,9 @@ export function Products() {
                 <div className="right">
                   {money(p.bag)}
                   <small>
-                    {money(p.kg)} / {t("kg", "કિલો")}
+                    {p.kg > 0
+                      ? `${money(p.kg)} / ${t("kg", "કિલો")}`
+                      : t("Bag only", "ફક્ત થેલી")}
                   </small>
                 </div>
                 <ChevronRight size={17} />
@@ -531,6 +536,8 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
     const guValue = transliterate(guName);
     setGuName(guValue);
     wait(true);
+    const kgText = String(data.kg || "").trim();
+    const kgVal = kgText ? parseDecimal(kgText) : 0;
     try {
       await api("products", {
         id: p?.id,
@@ -539,7 +546,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
         weight: parseDecimal(String(data.weight), 3),
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
-        kg: parseDecimal(String(data.kg)),
+        kg: kgVal,
       });
       await refresh();
       close();
@@ -605,12 +612,15 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             defaultValue={p ? String(p.bag / 100) : ""}
           />
           <Field
-            title={t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")}
+            title={t(
+              "Loose kg rate ₹ (optional)",
+              "છૂટક કિલો ભાવ ₹ (વૈકલ્પિક)",
+            )}
             name="kg"
             inputMode="decimal"
             maxLength={80}
-            required
-            defaultValue={p ? String(p.kg / 100) : ""}
+            placeholder={t("Leave empty if bag only", "ફક્ત થેલી હોય તો ખાલી રાખો")}
+            defaultValue={p && p.kg > 0 ? String(p.kg / 100) : ""}
           />
         </div>
         <label className="check">

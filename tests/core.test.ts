@@ -146,6 +146,17 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
     a,
   );
   assert.equal(autoProduct.code, "013");
+  const bagOnly = await req(
+    "products",
+    { gu: "ફક્ત થેલી", bag: 120000, kg: 0, active: true },
+    a,
+  );
+  await req(
+    "quote",
+    { lines: [{ id: bagOnly.id, qty: 1000, unit: "kg", standard: 0, rate: 3000 }] },
+    k,
+    400,
+  );
   await req("prices", [{ ...autoProduct, kg: 3500 }], k, 403);
   await req("prices", [{ ...autoProduct, kg: 3500 }], a);
   const afterPrices = await req("products", undefined, a);
