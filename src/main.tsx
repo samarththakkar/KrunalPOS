@@ -40,22 +40,7 @@ function App() {
     [setup, first] = useState(false),
     [err, error] = useState(""),
     [working, busy] = useState(false),
-    [loading, setLoading] = useState(false),
     [gu, lang] = useState(localStorage.language === "gu");
-  useEffect(() => {
-    let timer: number | undefined;
-    const onBusy = (e: Event) => {
-      const active = (e as CustomEvent<boolean>).detail;
-      window.clearTimeout(timer);
-      if (active) timer = window.setTimeout(() => setLoading(true), 600);
-      else setLoading(false);
-    };
-    window.addEventListener("ksa-busy", onBusy);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("ksa-busy", onBusy);
-    };
-  }, []);
   async function init() {
     try {
       error("");
@@ -120,36 +105,20 @@ function App() {
         <p>{t("Starting server…", "સર્વર શરૂ થઈ રહ્યું છે…")}</p>
       </div>
     );
-  const loader = (working || loading) && (
-    <div className="loader-overlay" role="status" aria-live="polite">
-      <div className="loader-card">
-        <span className="loader-circle" />
-        <span>
-          {working
-            ? t("Signing in…", "લૉગિન થઈ રહ્યું છે…")
-            : t("Please wait…", "રાહ જુઓ…")}
-        </span>
-      </div>
-    </div>
-  );
   if (user)
     return (
-      <>
-        {loading && loader}
-        <Shop
-          user={user}
-          gu={user.role === "cashier" || gu}
-          toggle={toggle}
-          leave={() => {
-            session("");
-            set(undefined);
-          }}
-        />
-      </>
+      <Shop
+        user={user}
+        gu={user.role === "cashier" || gu}
+        toggle={toggle}
+        leave={() => {
+          session("");
+          set(undefined);
+        }}
+      />
     );
   return (
     <div className="auth">
-      {loader}
       <section className="splash">
         <Brand gu={gu} />
         <div>
@@ -228,6 +197,7 @@ function App() {
               </label>
             )}
             <button className="primary" disabled={working}>
+              {working && <span className="spinner" />}
               {working
                 ? t("Signing in…", "રાહ જુઓ…")
                 : setup

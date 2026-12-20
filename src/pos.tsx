@@ -661,13 +661,37 @@ export function POS({ visible }: { visible: boolean }) {
                 {t("Standard rate", "મૂળ ભાવ")} {money(p[unit])} ·{" "}
                 {t("Changes apply to this bill only", "ફેરફાર ફક્ત આ બિલ માટે છે")}
               </small>
-              <button className="accent" disabled={!valid} onClick={add}>
-                {index < 0 ? <Plus size={18} /> : <Check size={18} />}
-                {index < 0
-                  ? t("Add to bill", "બિલમાં ઉમેરો")
-                  : t("Update item", "ફેરફાર સાચવો")}{" "}
-                {valid && money(amount(proposed))}
-              </button>
+              <div className="row wrap">
+                <button className="accent grow" disabled={!valid} onClick={add}>
+                  {index < 0 ? <Plus size={18} /> : <Check size={18} />}
+                  {index < 0
+                    ? t("Add to bill", "બિલમાં ઉમેરો")
+                    : t("Update item", "ફેરફાર સાચવો")}{" "}
+                  {valid && money(amount(proposed))}
+                </button>
+                {index >= 0 && (
+                  <button
+                    type="button"
+                    className="danger-outline"
+                    onClick={() => {
+                      const next = cart.filter((_, i) => i !== index);
+                      set(next);
+                      notice(
+                        t(
+                          `Removed ${label(p)}`,
+                          `${label(p)} બિલમાંથી કાઢી નાખી`,
+                        ),
+                        "info",
+                      );
+                      resetSearch();
+                      err("");
+                    }}
+                  >
+                    <Trash2 size={17} />
+                    {t("Remove", "કાઢો")}
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -681,33 +705,56 @@ export function POS({ visible }: { visible: boolean }) {
                   {active.map((v) => {
                     const inCart = cart.filter((l) => l.id === v.id);
                     return (
-                      <button
-                        className={
-                          inCart.length ? "quick-card in-cart" : "quick-card"
-                        }
-                        key={v.id}
-                        onClick={() => edit(v)}
-                      >
-                        <b>{label(v)}</b>
-                        <small>
-                          {v.code} · {v.weight / 1000} {unitName("kg")}
-                        </small>
-                        <div className="row between quick-price">
-                          <span>{money(v.bag)}</span>
+                      <div className="quick-card-wrap" key={v.id}>
+                        <button
+                          className={
+                            inCart.length ? "quick-card in-cart" : "quick-card"
+                          }
+                          onClick={() => edit(v)}
+                        >
+                          <b>{label(v)}</b>
                           <small>
-                            {v.kg > 0
-                              ? `${money(v.kg)}/${unitName("kg")}`
-                              : t("Bag only", "ફક્ત થેલી")}
+                            {v.code} · {v.weight / 1000} {unitName("kg")}
                           </small>
-                        </div>
+                          <div className="row between quick-price">
+                            <span>{money(v.bag)}</span>
+                            <small>
+                              {v.kg > 0
+                                ? `${money(v.kg)}/${unitName("kg")}`
+                                : t("Bag only", "ફક્ત થેલી")}
+                            </small>
+                          </div>
+                          {inCart.length > 0 && (
+                            <span className="pill mini-pill">
+                              {inCart
+                                .map((l) => `${l.qty / 1000} ${unitName(l.unit)}`)
+                                .join(" + ")}
+                            </span>
+                          )}
+                        </button>
                         {inCart.length > 0 && (
-                          <span className="pill mini-pill">
-                            {inCart
-                              .map((l) => `${l.qty / 1000} ${unitName(l.unit)}`)
-                              .join(" + ")}
-                          </span>
+                          <button
+                            type="button"
+                            className="quick-remove"
+                            aria-label={t(
+                              `Remove ${label(v)}`,
+                              `${label(v)} કાઢો`,
+                            )}
+                            onClick={() => {
+                              set(cart.filter((l) => l.id !== v.id));
+                              notice(
+                                t(
+                                  `Removed ${label(v)}`,
+                                  `${label(v)} બિલમાંથી કાઢી નાખી`,
+                                ),
+                                "info",
+                              );
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
                 </div>

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 import {
   ArrowRight,
   Plus,
   Printer,
   Package,
   ChevronRight,
+  ChevronDown,
   Download,
   UserRound,
   Banknote,
@@ -41,8 +42,30 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   const [from, start] = useState(day()),
     [to, end] = useState(day()),
     [selectedProducts, setSelectedProducts] = useState<string[]>([]),
+    [dropdownOpen, setDropdownOpen] = useState(false),
+    [exporting, setExporting] = useState(false),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      )
+        setDropdownOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [dropdownOpen]);
   const url =
     "sales?from=" +
     from +
@@ -167,6 +190,8 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     )),
   ];
   async function download(format: string) {
+    if (exporting) return;
+    setExporting(true);
     try {
       const blob = await api<Blob>(url + "&format=" + format);
       const filename = "Krunal-" + from + "-" + to + "." + format;
@@ -190,6 +215,8 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       notice(t("Excel report downloaded.", "Excel અહેવાલ ડાઉનલોડ થયો."), "success");
     } catch (e) {
       notice(errorText(e, t), "error");
+    } finally {
+      setExporting(false);
     }
   }
   function exportPdf() {
@@ -297,45 +324,87 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 pg(0);
               }}
             />
-            <div className="span2 field">
-              <div className="row between">
-                <span>{t("Product filter", "વસ્તુ પસંદ કરો")}</span>
-                {selectedProducts.length > 0 && (
-                  <small>
-                    {selectedProducts.length} {t("selected", "પસંદ")}
-                  </small>
-                )}
-              </div>
-              <div className="chip-scroll">
-                <button
-                  type="button"
-                  className="small"
-                  aria-pressed={selectedProducts.length === 0}
-                  onClick={() => {
-                    setSelectedProducts([]);
-                    pg(0);
-                  }}
+            <div className="span2 field multi-select" ref={dropdownRef}>
+              <span>{t("Product filter", "વસ્તુ પસંદ કરો")}</span>
+              <button
+                type="button"
+                className="multi-trigger"
+                aria-expanded={dropdownOpen}
+                aria-haspopup="listbox"
+                onClick={() => setDropdownOpen((o) => !o)}
+              >
+                <span className="grow truncate">
+                  {selectedProducts.length === 0
+                    ? t("All products", "બધી વસ્તુઓ")
+                    : selectedProducts.length === 1
+                      ? (() => {
+                          const p = allProducts.find(
+                            (x) => x.id === selectedProducts[0],
+                          );
+                          return p
+                            ? `${p.gu} · ${p.weight / 1000} ${t("kg", "કિલો")}`
+                            : t("1 product selected", "1 વસ્તુ પસંદ");
+                        })()
+                      : `${selectedProducts.length} ${t("products selected", "વસ્તુઓ પસંદ")}`}
+                </span>
+                <ChevronDown
+                  size={17}
+                  className={dropdownOpen ? "rot180" : ""}
+                />
+              </button>
+              {dropdownOpen && (
+                <div
+                  className="multi-menu"
+                  role="listbox"
+                  aria-multiselectable="true"
                 >
-                  {t("All products", "બધી વસ્તુઓ")}
-                </button>
-                {allProducts.map((p) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    className="small"
-                    aria-pressed={selectedProducts.includes(p.id)}
-                    onClick={() => toggleProduct(p.id)}
-                  >
-                    {p.gu} · {p.weight / 1000} {t("kg", "કિલો")}
-                  </button>
-                ))}
-              </div>
+                  <label className="multi-option multi-all">
+                    <input
+                      type="checkbox"
+                      checked={selectedProducts.length === 0}
+                      onChange={() => {
+                        setSelectedProducts([]);
+                        pg(0);
+                      }}
+                    />
+                    <span className="grow">
+                      {t("All products", "બધી વસ્તુઓ")}
+                    </span>
+                    {selectedProducts.length > 0 && (
+                      <small>{t("Clear", "સાફ કરો")}</small>
+                    )}
+                  </label>
+                  {allProducts.map((p) => {
+                    const checked = selectedProducts.includes(p.id);
+                    return (
+                      <label className="multi-option" key={p.id}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProduct(p.id)}
+                        />
+                        <span className="grow">{p.gu}</span>
+                        <small>
+                          {p.weight / 1000} {t("kg", "કિલો")}
+                        </small>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
           <div className="grid2">
-            <button disabled={!data} onClick={() => download("xlsx")}>
-              <Download size={16} />
-              {t("Excel", "Excel")}
+            <button
+              disabled={!data || exporting}
+              onClick={() => download("xlsx")}
+            >
+              {exporting ? (
+                <span className="spinner dark" />
+              ) : (
+                <Download size={16} />
+              )}
+              {exporting ? t("Exporting…", "બની રહ્યું છે…") : t("Excel", "Excel")}
             </button>
             <button
               className="primary"
