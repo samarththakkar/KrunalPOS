@@ -47,7 +47,7 @@ function App() {
     const onBusy = (e: Event) => {
       const active = (e as CustomEvent<boolean>).detail;
       window.clearTimeout(timer);
-      if (active) timer = window.setTimeout(() => setLoading(true), 200);
+      if (active) timer = window.setTimeout(() => setLoading(true), 600);
       else setLoading(false);
     };
     window.addEventListener("ksa-busy", onBusy);
@@ -106,16 +106,28 @@ function App() {
     lang(!gu);
   };
   const t = tr(gu);
-  const loader = (working || loading || !ready) && (
+  if (!ready)
+    return (
+      <div className="splash-boot" role="status" aria-live="polite">
+        <img src="/logo.svg" alt="Krunal Sales Agency" className="boot-logo" />
+        <h1>
+          {gu ? "કૃણાલ સેલ્સ એજન્સી" : "Krunal Sales Agency"}
+        </h1>
+        <small>
+          {gu ? "પશુદાણ વેચાણ કેન્દ્ર" : "CATTLE FEED • RETAIL"}
+        </small>
+        <span className="boot-spinner" />
+        <p>{t("Starting server…", "સર્વર શરૂ થઈ રહ્યું છે…")}</p>
+      </div>
+    );
+  const loader = (working || loading) && (
     <div className="loader-overlay" role="status" aria-live="polite">
       <div className="loader-card">
         <span className="loader-circle" />
         <span>
           {working
             ? t("Signing in…", "લૉગિન થઈ રહ્યું છે…")
-            : !ready
-              ? t("Connecting…", "જોડાઈ રહ્યું છે…")
-              : t("Please wait…", "રાહ જુઓ…")}
+            : t("Please wait…", "રાહ જુઓ…")}
         </span>
       </div>
     </div>

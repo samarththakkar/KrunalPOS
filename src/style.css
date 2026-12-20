@@ -15,8 +15,23 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
   margin: 0;
+  overflow: hidden;
   overscroll-behavior: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  -webkit-overflow-scrolling: auto;
+}
+@media (min-width: 901px) {
+  html,
+  body,
+  #root {
+    overflow: auto;
+    position: static;
+  }
 }
 :root {
   --navy: #14284b;
@@ -959,6 +974,9 @@ button.flat.list {
   body,
   html {
     width: 80mm;
+    height: auto;
+    position: static;
+    overflow: visible;
     background: white;
     margin: 0;
     padding: 0;
@@ -999,6 +1017,13 @@ button.flat.list {
     overflow-y: auto;
     flex: 1;
     overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .auth {
+    overflow-y: auto;
+    height: 100dvh;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .quick-grid {
     max-height: calc(100dvh - 245px);
@@ -1171,6 +1196,7 @@ button.danger-outline {
   max-height: calc(100dvh - 300px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 2px;
 }
 .quick-card {
@@ -1212,6 +1238,7 @@ button.danger-outline {
   max-height: calc(100dvh - 285px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 12px;
 }
 .item-summary {
@@ -1226,6 +1253,49 @@ button.danger-outline {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 2px 0;
+}
+.splash-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: linear-gradient(150deg, #132647, #244070);
+  color: white;
+}
+.boot-logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 22px;
+  border: 1px solid #ffffff47;
+  margin-bottom: 6px;
+}
+.splash-boot h1 {
+  font-size: clamp(24px, 5vw, 32px);
+  color: white;
+}
+.splash-boot small {
+  color: #cfe0ff;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+}
+.boot-spinner {
+  width: 30px;
+  height: 30px;
+  margin-top: 18px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ksa-spin 0.8s linear infinite;
+}
+.splash-boot p {
+  color: #d6e4ff;
+  font-size: 13px;
 }
 .loader-overlay {
   position: fixed;

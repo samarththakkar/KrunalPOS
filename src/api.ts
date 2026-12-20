@@ -4,13 +4,15 @@ export const origin = native
   ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")
   : "";
 let token = "";
-let pendingRequests = 0;
+let pendingActions = 0;
 export function session(value: string) {
   token = value;
 }
 function notifyBusy(delta: number) {
-  pendingRequests = Math.max(0, pendingRequests + delta);
-  window.dispatchEvent(new CustomEvent("ksa-busy", { detail: pendingRequests > 0 }));
+  pendingActions = Math.max(0, pendingActions + delta);
+  window.dispatchEvent(
+    new CustomEvent("ksa-busy", { detail: pendingActions > 0 }),
+  );
 }
 export async function api<T = any>(
   path: string,
@@ -18,7 +20,8 @@ export async function api<T = any>(
   method = body ? "POST" : "GET",
 ): Promise<T> {
   if (native && !/^https:\/\/[^/]+$/.test(origin)) throw Error("CONFIG");
-  notifyBusy(1);
+  const isAction = method !== "GET" || path.includes("&format=");
+  if (isAction) notifyBusy(1);
   try {
     const r = await fetch(origin + "/api/" + path, {
       method,
@@ -37,7 +40,7 @@ export async function api<T = any>(
     }
     return path.includes("&format=") ? ((await r.blob()) as T) : r.json();
   } finally {
-    notifyBusy(-1);
+    if (isAction) notifyBusy(-1);
   }
 }
 export type Translate = (english: string, gujarati: string) => string;
