@@ -69,6 +69,54 @@ export const validName = (s: string) =>
   /[\u0a85-\u0ab9]/.test(s) &&
   /^[\u0a80-\u0aff .’'-]+$/u.test(s) &&
   s.length <= 90;
+export type ProductSummaryRow = {
+  key: string;
+  id: string;
+  code: string;
+  gu: string;
+  weight?: number;
+  unit: "bag" | "kg";
+  rate: number;
+  qty: number;
+  total: number;
+  bills: number;
+};
+export function summarizeProducts(bills: Bill[]): ProductSummaryRow[] {
+  const map = new Map<string, ProductSummaryRow & { billSet: Set<number> }>();
+  for (const b of bills) {
+    for (const i of b.items) {
+      const key = `${i.id}|${i.unit}|${i.rate}`;
+      let row = map.get(key);
+      if (!row) {
+        row = {
+          key,
+          id: i.id,
+          code: i.code,
+          gu: i.gu,
+          weight: i.weight,
+          unit: i.unit,
+          rate: i.rate,
+          qty: 0,
+          total: 0,
+          bills: 0,
+          billSet: new Set<number>(),
+        };
+        map.set(key, row);
+      }
+      row.qty += i.qty;
+      row.total += i.amount;
+      row.billSet.add(b.no);
+    }
+  }
+  return [...map.values()]
+    .map(({ billSet, ...r }) => ({ ...r, bills: billSet.size }))
+    .sort(
+      (a, b) =>
+        a.code.localeCompare(b.code) ||
+        a.unit.localeCompare(b.unit) ||
+        b.rate - a.rate,
+    );
+}
 export const sample = [
   ["અમૂલ દાણ", 1450, 30],
   ["કપાસિયા ખોળ", 1800, 38],

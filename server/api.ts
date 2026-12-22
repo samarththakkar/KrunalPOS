@@ -545,11 +545,12 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     res.json({ ok: true });
   });
   api.get("/sales", async (req, res) => {
-    const { from, to, format, product: productFilter } = z
+    const { from, to, format, product: productFilter, report } = z
       .object({
         from: z.iso.date(),
         to: z.iso.date(),
         format: z.enum(["xlsx", "csv"]).optional(),
+        report: z.enum(["bills", "summary", "online"]).optional().default("bills"),
         product: z.string().trim().max(2000).optional(),
       })
       .parse(req.query);
@@ -582,7 +583,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           })
           .filter((b): b is Bill => Boolean(b))
       : rawBills;
-    if (format) await exportSales(bills, res, format);
+    if (format) await exportSales(bills, res, format, report);
     else res.json(bills);
   });
   api.use((_, res) => res.status(404).json({ error: "MISSING" }));

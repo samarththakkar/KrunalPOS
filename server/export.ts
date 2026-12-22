@@ -1,10 +1,11 @@
 import ExcelJS from "exceljs";
 import type { Response } from "express";
-import { type Bill, stamp } from "../src/model";
+import { type Bill, stamp, summarizeProducts } from "../src/model";
 export async function exportSales(
   bills: Bill[],
   res: Response,
   format: string,
+  report: "bills" | "summary" | "online" = "bills",
 ) {
   const wb = new ExcelJS.Workbook();
   const guFont = { name: "Noto Sans Gujarati", size: 11 };
@@ -22,6 +23,109 @@ export async function exportSales(
     };
     headerRow.height = 24;
     return s;
+  }
+  const safe = (s: string) => {
+    const norm = (s || "").normalize("NFC");
+    return /^\s*[=\-+@\t\r]/.test(norm) ? "'" + norm : norm;
+  };
+  if (report === "summary") {
+    const s = sheet("Product Summary", [
+      ["Code", 10],
+      ["Product Name", 30],
+      ["Bag Weight (kg)", 16],
+      ["Unit", 10],
+      ["Selling Rate INR", 16],
+      ["Total Qty", 14],
+      ["Bills", 10],
+      ["Total INR", 16],
+    ]);
+    const rows = summarizeProducts(bills);
+    for (const r of rows) {
+      const row = s.addRow([
+        r.code,
+        safe(r.gu),
+        r.weight ? r.weight / 1000 : "",
+        r.unit === "bag" ? "Bag" : "kg",
+        r.rate / 100,
+        r.qty / 1000,
+        r.bills,
+        r.total / 100,
+      ]);
+      row.font = guFont;
+      row.height = 21;
+    }
+    const grand = rows.reduce((sum, r) => sum + r.total, 0);
+    const totalRow = s.addRow(["", "Grand Total", "", "", "", "", "", grand / 100]);
+    totalRow.font = { ...guFont, bold: true };
+    totalRow.height = 23;
+    res.attachment("Krunal-product-summary." + format);
+    if (format === "csv") {
+      res
+        .type("text/csv")
+        .send(
+          "\uFEFF" +
+            (await wb.csv.writeBuffer({ sheetName: "Product Summary" })).toString(),
+        );
+    } else res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+    return;
+  }
+  if (report === "online") {
+    const s = sheet("Online Payments", [
+      ["Bill", 10],
+      ["Time IST", 20],
+      ["Online Payer", 26],
+      ["Cashier", 20],
+      ["Products", 38],
+      ["Online INR", 15],
+      ["Cash INR", 14],
+      ["Bill Total INR", 15],
+    ]);
+    const onlineBills = bills.filter((b) => b.online > 0);
+    for (const b of onlineBills) {
+      const summary = b.items
+        .map(
+          (i) =>
+            `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "bag" : "kg"} × ${i.rate / 100}`,
+        )
+        .join(", ");
+      const row = s.addRow([
+        b.no,
+        stamp(b.date),
+        safe(b.name),
+        safe(b.staff),
+        summary,
+        b.online / 100,
+        b.cash / 100,
+        b.total / 100,
+      ]);
+      row.font = guFont;
+      row.height = 21;
+    }
+    const totalOnline = onlineBills.reduce((sum, b) => sum + b.online, 0);
+    const totalCash = onlineBills.reduce((sum, b) => sum + b.cash, 0);
+    const totalAll = onlineBills.reduce((sum, b) => sum + b.total, 0);
+    const totalRow = s.addRow([
+      "",
+      "",
+      "Grand Total",
+      "",
+      "",
+      totalOnline / 100,
+      totalCash / 100,
+      totalAll / 100,
+    ]);
+    totalRow.font = { ...guFont, bold: true };
+    totalRow.height = 23;
+    res.attachment("Krunal-online-payments." + format);
+    if (format === "csv") {
+      res
+        .type("text/csv")
+        .send(
+          "\uFEFF" +
+            (await wb.csv.writeBuffer({ sheetName: "Online Payments" })).toString(),
+        );
+    } else res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+    return;
   }
   const sales = sheet("Sales", [
     ["Bill", 10],
@@ -46,10 +150,6 @@ export async function exportSales(
     ["Amount INR", 15],
     ["Payer", 22],
   ]);
-  const safe = (s: string) => {
-    const norm = (s || "").normalize("NFC");
-    return /^\s*[=\-+@\t\r]/.test(norm) ? "'" + norm : norm;
-  };
   for (const b of bills) {
     const a = [b.no, stamp(b.date), safe(b.staff)];
     b.items.forEach((i, idx) => {
