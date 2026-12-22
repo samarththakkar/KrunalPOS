@@ -447,7 +447,13 @@ function Shop({
               <Menu size={22} />
             </button>
           </div>
-          <div className={screen === "products" ? "content content-locked" : "content"}>
+          <div
+            className={
+              screen === "products" || screen === "pos"
+                ? "content content-locked"
+                : "content"
+            }
+          >
             {offline && (
               <div className="error">
                 {t(
@@ -459,7 +465,10 @@ function Shop({
                 </button>
               </div>
             )}
-            <div hidden={screen !== "pos"}>
+            <div
+              className={screen === "pos" ? "pos-host" : undefined}
+              hidden={screen !== "pos"}
+            >
               <POS visible={screen === "pos"} />
             </div>
             {owner && screen === "home" && <Owner key="home" dashboard />}

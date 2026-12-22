@@ -444,7 +444,7 @@ export function POS({ visible }: { visible: boolean }) {
   );
   if (step)
     return (
-      <>
+      <div className="pos-scroll-view">
         <Head
           title={t("Payment", "ચુકવણી")}
           back={() => {
@@ -589,10 +589,10 @@ export function POS({ visible }: { visible: boolean }) {
           </div>
           {summary}
         </div>
-      </>
+      </div>
     );
   return (
-    <>
+    <div className="pos-page">
       <Head
         title={t("New bill", "નવું બિલ")}
         sub={t("Sales counter", "વેચાણ કેન્દ્ર")}
@@ -612,8 +612,8 @@ export function POS({ visible }: { visible: boolean }) {
       />
       {warning}
       {stale}
-      <div className="stack">
-        <div className="panel stack">
+      <div className="pos-body">
+        <div className={p ? "panel stack pos-edit" : "panel stack pos-card"}>
           {p ? (
             <>
               <div className="row between">
@@ -793,6 +793,6 @@ export function POS({ visible }: { visible: boolean }) {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

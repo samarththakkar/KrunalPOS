@@ -305,7 +305,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       />
       {!dashboard && (
         <div className="panel stack">
-          <div className="grid2">
+          <div className="grid2 report-dates">
             <Field
               title={t("From", "શરૂઆત")}
               type="date"
@@ -324,7 +324,8 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 pg(0);
               }}
             />
-            <div className="span2 field multi-select" ref={dropdownRef}>
+          </div>
+          <div className="field multi-select" ref={dropdownRef}>
               <span>{t("Product filter", "વસ્તુ પસંદ કરો")}</span>
               <button
                 type="button"
@@ -392,7 +393,6 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                   })}
                 </div>
               )}
-            </div>
           </div>
           <div className="grid2">
             <button
