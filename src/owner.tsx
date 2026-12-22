@@ -902,7 +902,7 @@ export function Team() {
           inputMode="numeric"
           defaultValue={p?.mobile}
           required
-          pattern="(\+?91[ -]?)?[0-9]{5}[ -]?[0-9]{5}"
+          pattern="(\+?91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}"
           placeholder="9876543210"
         />
         <label>

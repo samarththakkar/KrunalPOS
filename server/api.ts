@@ -218,10 +218,23 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       r.socket.remoteAddress || "",
     ) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(r.get("host") || "");
   api.get("/status", async (req, res) => {
-    res.json({
-      setup:
-        local(req) && !(await db.query("select id from users limit 1")).length,
-    });
+    const setup =
+      local(req) && !(await db.query("select id from users limit 1")).length;
+    let user: User | null = null;
+    if (!setup) {
+      const parsed = verifySession(token(req));
+      const [row] = parsed
+        ? await db.query(
+            "select " + fields + ",session_id from users where id=$1 and active",
+            [parsed.uid],
+          )
+        : [];
+      if (row && row.session_id && row.session_id === parsed?.sid) {
+        delete row.session_id;
+        user = row as User;
+      }
+    }
+    res.json({ setup, user });
   });
   api.post("/setup", limit, async (req, res) => {
     if (!local(req) || (await db.query("select id from users limit 1")).length)

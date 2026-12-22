@@ -673,6 +673,20 @@ button.flat.list {
   background: transparent;
   flex: 1;
 }
+.search-btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 9px;
+  background: var(--navy);
+  border-color: var(--navy);
+  color: white;
+  font-size: 13px;
+  flex: none;
+}
+.search-btn:enabled:hover {
+  background: #223f6d;
+  color: white;
+}
 .cart .total {
   padding: 16px 0;
   font-weight: 650;

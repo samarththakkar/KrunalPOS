@@ -65,22 +65,54 @@ export function SearchBox({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const { t } = useShop();
+  async function convertAndSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const raw = value.trim();
+    if (!raw || !/[a-z]/i.test(raw)) return;
+    const words = raw.match(/[a-z]+/gi) || [];
+    const unique = [...new Set(words.map((w) => w.toLowerCase()))];
+    await Promise.all(
+      unique.map(async (w) => {
+        if (guClientCache.has(w)) return;
+        try {
+          const res = await api<{ suggestions: string[] }>(
+            "transliterate?text=" + encodeURIComponent(w),
+          );
+          if (Array.isArray(res?.suggestions) && res.suggestions.length) {
+            guClientCache.set(w, res.suggestions);
+          }
+        } catch {}
+      }),
+    );
+    const converted = convertWithCache(raw);
+    if (converted && converted !== value) onChange(converted);
+  }
   return (
-    <div className="search">
+    <form className="search" onSubmit={convertAndSearch}>
       <Search size={19} />
       <input
         type="search"
+        enterKeyHint="search"
         value={value}
         placeholder={placeholder}
         aria-label={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
       {value && (
-        <button className="plain" onClick={() => onChange("")} aria-label="×">
+        <button
+          type="button"
+          className="plain"
+          onClick={() => onChange("")}
+          aria-label="×"
+        >
           <X size={18} />
         </button>
       )}
-    </div>
+      <button type="submit" className="search-btn">
+        {t("Search", "શોધો")}
+      </button>
+    </form>
   );
 }
 export function Field({
@@ -303,14 +335,16 @@ export function GujaratiInput({
   );
 }
 export function find(products: Product[], q: string) {
-  const s = q.trim().toLowerCase(),
-    terms = s.split(/\s+/);
+  const s = q.trim().toLowerCase();
+  if (!s) return products;
+  const terms = s.split(/\s+/);
+  const guTerms = terms.map((v) =>
+    /[a-z]/i.test(v) ? convertWithCache(v).toLowerCase() : v,
+  );
   return products
     .filter((p) => {
-      const hay = [p.code, p.gu]
-        .join(" ")
-        .toLowerCase();
-      return terms.every((v) => hay.includes(v));
+      const hay = [p.code, p.gu].join(" ").toLowerCase();
+      return terms.every((v, i) => hay.includes(v) || hay.includes(guTerms[i]));
     })
     .sort(
       (a, b) =>

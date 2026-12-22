@@ -48,7 +48,7 @@ function App() {
       loaded(false);
       const v = await api("status");
       first(v.setup);
-      if (!v.setup) set(await api("me"));
+      set(v.user || undefined);
     } catch (e) {
       if ((e as Error).message !== "SESSION") error(errorText(e, tr(gu)));
     } finally {
@@ -171,7 +171,7 @@ function App() {
               type="tel"
               inputMode="numeric"
               required
-              pattern="(\+?91[ -]?)?[0-9]{5}[ -]?[0-9]{5}"
+              pattern="(\+?91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}"
               autoComplete="tel"
               placeholder="9876543210"
             />
