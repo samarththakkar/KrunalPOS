@@ -152,7 +152,6 @@ export function useData<T>(url: string) {
     [id, bump] = useState(0);
   useEffect(() => {
     let live = true;
-    set(undefined);
     err("");
     api<T>(url)
       .then((v) => {
@@ -165,6 +164,18 @@ export function useData<T>(url: string) {
       live = false;
     };
   }, [url, id]);
+  useEffect(() => {
+    const onRealtime = (e: Event) => {
+      const type = (e as CustomEvent<string>).detail;
+      if (
+        (type === "bills" && url.startsWith("sales")) ||
+        (type === "users" && url.startsWith("users"))
+      )
+        bump((i) => i + 1);
+    };
+    window.addEventListener("ksa-realtime", onRealtime);
+    return () => window.removeEventListener("ksa-realtime", onRealtime);
+  }, [url]);
   const reload = () => bump((i) => i + 1);
   const wait = error ? (
     <Blank>

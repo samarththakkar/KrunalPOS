@@ -580,7 +580,7 @@ export function Products() {
   if (editing !== undefined)
     return <ProductForm p={editing} close={() => edit(undefined)} />;
   return (
-    <>
+    <div className="products-page">
       <Head
         title={bulk ? t("Daily rates", "દૈનિક ભાવ") : t("Products", "વસ્તુઓ")}
         sub={String(products.length) + " " + t("products", "વસ્તુઓ")}
@@ -613,7 +613,7 @@ export function Products() {
           )
         }
       />
-      <div className="panel stack">
+      <div className="panel stack products-card">
         <div className="row wrap">
           <SearchBox
             placeholder={t("Product name or code", "નામ કે કોડ")}
@@ -633,7 +633,7 @@ export function Products() {
             </button>
           )}
         </div>
-        <div className="scroll-panel">
+        <div className="scroll-panel products-scroll">
           {all.slice(pg * 12, pg * 12 + 12).map((p) =>
             bulk ? (
               <div key={p.id} className="list rategrid">
@@ -682,7 +682,7 @@ export function Products() {
         </div>
         <Pager n={Math.ceil(all.length / 12)} page={pg} set={page} />
       </div>
-    </>
+    </div>
   );
 }
 function ProductForm({ p, close }: { p: Product | null; close: () => void }) {

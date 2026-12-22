@@ -4,6 +4,7 @@ import { createServer as http } from "node:http";
 import { createServer as https } from "node:https";
 import { parseEnv } from "@neon/env";
 import neonConfig from "../neon";
+import { Server } from "socket.io";
 import { connect } from "./db";
 import { appFor } from "./api";
 
@@ -37,11 +38,20 @@ const db = await connect(
   undefined,
   postgres?.databaseUrlUnpooled,
 );
-const app = appFor(db);
+let io: Server | undefined;
+const app = appFor(db, (type) => {
+  io?.emit("ksa:change", { type });
+});
 const server =
   TLS_KEY && TLS_CERT
     ? https({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, app)
     : http(app);
+io = new Server(server, {
+  cors: {
+    origin: ["capacitor://localhost", "https://localhost"],
+    methods: ["GET", "POST"],
+  },
+});
 server.listen(port, host, () =>
   console.log(
     "Krunal Sales Agency • " +
@@ -53,9 +63,10 @@ server.listen(port, host, () =>
   ),
 );
 for (const signal of ["SIGTERM", "SIGINT"])
-  process.once(signal, () =>
+  process.once(signal, () => {
+    io?.close();
     server.close(async () => {
       await db.close();
       process.exit(0);
-    }),
-  );
+    });
+  });

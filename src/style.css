@@ -1254,6 +1254,88 @@ button.danger-outline {
   gap: 8px;
   flex-wrap: nowrap;
 }
+.scroll-panel,
+.quick-grid,
+.multi-menu,
+.chip-scroll,
+.shell > main,
+.auth,
+.drawer {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-panel::-webkit-scrollbar,
+.quick-grid::-webkit-scrollbar,
+.multi-menu::-webkit-scrollbar,
+.chip-scroll::-webkit-scrollbar,
+.shell > main::-webkit-scrollbar,
+.auth::-webkit-scrollbar,
+.drawer::-webkit-scrollbar {
+  display: none;
+}
+.content-locked {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 14px !important;
+}
+.products-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+.products-page .heading {
+  flex: none;
+  margin-bottom: 0;
+}
+.products-page .heading h1,
+.products-page .eyebrow {
+  white-space: nowrap;
+}
+.products-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.products-card > .row,
+.products-card > .pager {
+  flex: none;
+}
+.products-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+@media (max-width: 900px) {
+  .shell > main {
+    display: flex;
+    flex-direction: column;
+  }
+  .products-page .heading {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .products-page .head-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .products-page .head-actions button {
+    width: 100%;
+    white-space: nowrap;
+  }
+}
 .scroll-panel {
   max-height: calc(100dvh - 285px);
   overflow-y: auto;

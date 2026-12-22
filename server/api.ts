@@ -167,7 +167,12 @@ async function quote(q: Query, ls: RequestBill["lines"]) {
   if (total > 100000000000) throw new Fail(400, "AMOUNT");
   return { items, total };
 }
-export function appFor(db: DB) {
+export function appFor(db: DB, onChange?: (event: string) => void) {
+  const notify = (event: string) => {
+    try {
+      onChange?.(event);
+    } catch {}
+  };
   const app = express(),
     api = express.Router();
   app.disable("x-powered-by");
@@ -179,7 +184,7 @@ export function appFor(db: DB) {
       "Referrer-Policy": "no-referrer",
       "X-Frame-Options": "DENY",
       "Content-Security-Policy":
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+        "default-src 'self'; connect-src 'self' ws: wss: https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
     });
     next();
   });
@@ -353,6 +358,7 @@ export function appFor(db: DB) {
       );
       return bill;
     });
+    notify("bills");
     res.json(saved);
   });
   api.get("/last", async (_, r) => {
@@ -377,15 +383,15 @@ export function appFor(db: DB) {
   );
   api.post("/users", async (req, res) => {
     const a = account.extend({ role: role.default("cashier") }).parse(req.body);
-    res.json(
-      (
-        await db.query(
-          "insert into users(name,mobile,password,role) values($1,$2,$3,$4) returning " +
-            fields,
-          [a.name, a.mobile, await hash(a.password), a.role],
-        )
-      )[0],
-    );
+    const created = (
+      await db.query(
+        "insert into users(name,mobile,password,role) values($1,$2,$3,$4) returning " +
+          fields,
+        [a.name, a.mobile, await hash(a.password), a.role],
+      )
+    )[0];
+    notify("users");
+    res.json(created);
   });
   api.patch("/users/:id", async (req, res) => {
     const id = userId.parse(req.params.id);
@@ -427,11 +433,14 @@ export function appFor(db: DB) {
         [id, data.active, data.name, data.mobile ?? null, nextRole, pw],
       );
     });
+    notify("users");
     res.json({ ok: true });
   });
   api.post("/products", async (req, res) => {
     const p = product.extend({ id: productId.optional() }).parse(req.body);
-    res.json(await db.tx((q) => write(q, p.id, p)));
+    const saved = await db.tx((q) => write(q, p.id, p));
+    notify("products");
+    res.json(saved);
   });
   api.post("/prices", async (req, res) => {
     const rows = z
@@ -443,6 +452,7 @@ export function appFor(db: DB) {
       for (const p of rows.sort((a, b) => a.id.localeCompare(b.id)))
         await write(q, p.id, p);
     });
+    notify("products");
     res.json({ ok: true });
   });
   api.get("/sales", async (req, res) => {

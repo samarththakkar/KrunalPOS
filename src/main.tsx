@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef, type FormEvent } from "react";
+import { io } from "socket.io-client";
 import {
   LayoutDashboard,
   Package,
@@ -15,7 +16,7 @@ import {
   X,
   Menu,
 } from "lucide-react";
-import { api, session, errorText } from "./api";
+import { api, origin, session, errorText } from "./api";
 import { Context, Field, type Screen, type ToastKind } from "./ui";
 import { type User, type Product, type Bill } from "./model";
 import { Owner, Products, Team } from "./owner";
@@ -283,9 +284,20 @@ function Shop({
     tick();
     const task = setInterval(tick, 30000);
     window.addEventListener("focus", tick);
+    const socket = io(origin || window.location.origin, {
+      transports: ["websocket", "polling"],
+    });
+    socket.on("ksa:change", (payload: { type?: string }) => {
+      if (payload?.type === "products") refresh().catch(() => {});
+      if (payload?.type)
+        window.dispatchEvent(
+          new CustomEvent("ksa-realtime", { detail: payload.type }),
+        );
+    });
     return () => {
       clearInterval(task);
       window.removeEventListener("focus", tick);
+      socket.disconnect();
     };
   }, []);
   useEffect(() => {
@@ -435,7 +447,7 @@ function Shop({
               <Menu size={22} />
             </button>
           </div>
-          <div className="content">
+          <div className={screen === "products" ? "content content-locked" : "content"}>
             {offline && (
               <div className="error">
                 {t(
