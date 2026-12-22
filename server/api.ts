@@ -566,7 +566,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     const rawBills = await db.query<Bill>(
       "select " +
         cols +
-        " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no desc",
+        " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no asc",
       [from + "T00:00:00+05:30", to + "T00:00:00+05:30"],
     );
     const bills = idSet.size

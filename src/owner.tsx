@@ -135,12 +135,14 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       el.removeEventListener("wheel", onWheel);
     };
   }, [dashboard, !!data]);
-  const rows = data || [];
+  const rows = dashboard ? [...(data || [])].reverse() : data || [];
   const cash = rows.reduce((a, b) => a + b.cash, 0),
     online = rows.reduce((a, b) => a + b.online, 0),
     total = cash + online;
   const summaryRows = summarizeProducts(rows);
-  const onlineRows = rows.filter((b) => b.online > 0);
+  const onlineRows = rows
+    .filter((b) => b.online > 0)
+    .sort((a, b) => a.no - b.no);
   const onlineTotal = onlineRows.reduce((a, b) => a + b.online, 0);
   const items = rows.flatMap((b) => b.items.map((i) => ({ ...i, b })));
   const overrides = items.filter((i) => i.rate !== i.standard);
@@ -836,53 +838,49 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
               </p>
               <div className="pdf-table-wrap">
                 {reportType === "summary" ? (
-                  <table className="pdf-table">
+                  <table className="pdf-table pdf-fit">
                     <thead>
                       <tr>
-                        <th>{t("Code", "કોડ")}</th>
                         <th>{t("Product", "વસ્તુ")}</th>
-                        <th>{t("Weight", "વજન")}</th>
-                        <th>{t("Unit", "એકમ")}</th>
                         <th className="right">{t("Rate", "ભાવ")}</th>
-                        <th className="right">{t("Total Qty", "કુલ જથ્થો")}</th>
-                        <th className="right">{t("Bills", "બિલ")}</th>
+                        <th className="right">{t("Qty", "જથ્થો")}</th>
                         <th className="right">{t("Total", "કુલ")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {summaryRows.map((r) => (
                         <tr key={r.key}>
-                          <td>{r.code}</td>
-                          <td>{r.gu}</td>
-                          <td>{r.weight ? `${r.weight / 1000} kg` : "—"}</td>
-                          <td>{r.unit === "bag" ? "થેલી" : "કિલો"}</td>
+                          <td>
+                            <b>{r.gu}</b>
+                            <small>
+                              {r.code}
+                              {r.weight ? ` · ${r.weight / 1000} kg` : ""} ·{" "}
+                              {r.unit === "bag" ? "થેલી" : "કિલો"} · {r.bills}{" "}
+                              {t("bills", "બિલ")}
+                            </small>
+                          </td>
                           <td className="right">{money(r.rate)}</td>
                           <td className="right">{r.qty / 1000}</td>
-                          <td className="right">{r.bills}</td>
-                          <td className="right">{money(r.total)}</td>
+                          <td className="right">
+                            <b>{money(r.total)}</b>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={7} className="right">
+                        <td colSpan={3} className="right">
                           {t("Grand Total", "કુલ રકમ")}
                         </td>
-                        <td className="right">
-                          {money(summaryRows.reduce((s, r) => s + r.total, 0))}
-                        </td>
+                        <td className="right">{money(summaryRows.reduce((s, r) => s + r.total, 0))}</td>
                       </tr>
                     </tfoot>
                   </table>
                 ) : reportType === "online" ? (
-                  <table className="pdf-table">
+                  <table className="pdf-table pdf-fit">
                     <thead>
                       <tr>
-                        <th>{t("Bill", "બિલ")}</th>
-                        <th>{t("Date", "તારીખ")}</th>
-                        <th>{t("Payer", "ચૂકવનાર")}</th>
-                        <th>{t("Staff", "સ્ટાફ")}</th>
-                        <th>{t("Products", "વસ્તુઓ")}</th>
+                        <th>{t("Bill & Payer", "બિલ / ચૂકવનાર")}</th>
                         <th className="right">{t("Online", "ઓનલાઇન")}</th>
                         <th className="right">{t("Cash", "રોકડ")}</th>
                         <th className="right">{t("Total", "કુલ")}</th>
@@ -891,19 +889,25 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     <tbody>
                       {onlineRows.map((b) => (
                         <tr key={b.no}>
-                          <td>#{b.no}</td>
-                          <td>{stamp(b.date)}</td>
-                          <td>{b.name}</td>
-                          <td>{b.staff}</td>
                           <td>
-                            {b.items
-                              .map(
-                                (i) =>
-                                  `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"} × ${money(i.rate)}`,
-                              )
-                              .join(", ")}
+                            <b>
+                              #{b.no} · {b.name}
+                            </b>
+                            <small>
+                              {stamp(b.date)} · {b.staff}
+                            </small>
+                            <small>
+                              {b.items
+                                .map(
+                                  (i) =>
+                                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"} × ${money(i.rate)}`,
+                                )
+                                .join(", ")}
+                            </small>
                           </td>
-                          <td className="right">{money(b.online)}</td>
+                          <td className="right">
+                            <b>{money(b.online)}</b>
+                          </td>
                           <td className="right">{money(b.cash)}</td>
                           <td className="right">{money(b.total)}</td>
                         </tr>
@@ -911,7 +915,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={5} className="right">
+                        <td className="right">
                           {t("Grand Total", "કુલ રકમ")}
                         </td>
                         <td className="right">{money(onlineTotal)}</td>
@@ -925,15 +929,11 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     </tfoot>
                   </table>
                 ) : (
-                  <table className="pdf-table">
+                  <table className="pdf-table pdf-fit">
                     <thead>
                       <tr>
-                        <th>{t("Bill", "બિલ")}</th>
-                        <th>{t("Date", "તારીખ")}</th>
-                        <th>{t("Customer / Staff", "ગ્રાહક / સ્ટાફ")}</th>
-                        <th>{t("Product", "વસ્તુ")}</th>
-                        <th>{t("Weight", "વજન")}</th>
-                        <th>{t("Qty", "જથ્થો")}</th>
+                        <th>{t("Bill / Product", "બિલ / વસ્તુ")}</th>
+                        <th className="right">{t("Qty", "જથ્થો")}</th>
                         <th className="right">{t("Price", "ભાવ")}</th>
                         <th className="right">{t("Total", "કુલ")}</th>
                       </tr>
@@ -942,24 +942,30 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                       {rows.flatMap((b) =>
                         b.items.map((i, idx) => (
                           <tr key={`${b.no}-${i.id}-${i.unit}-${idx}`}>
-                            <td>#{b.no}</td>
-                            <td>{stamp(b.date)}</td>
-                            <td>{b.name || b.staff}</td>
-                            <td>{i.gu}</td>
-                            <td>{i.weight ? `${i.weight / 1000} kg` : "—"}</td>
                             <td>
+                              <b>
+                                #{b.no} · {i.gu}
+                              </b>
+                              <small>
+                                {stamp(b.date)} · {b.name || b.staff}
+                                {i.weight ? ` · ${i.weight / 1000} kg` : ""}
+                              </small>
+                            </td>
+                            <td className="right">
                               {i.qty / 1000}{" "}
                               {i.unit === "bag" ? "થેલી" : "કિલો"}
                             </td>
                             <td className="right">{money(i.rate)}</td>
-                            <td className="right">{money(i.amount)}</td>
+                            <td className="right">
+                              <b>{money(i.amount)}</b>
+                            </td>
                           </tr>
                         )),
                       )}
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={7} className="right">
+                        <td colSpan={3} className="right">
                           {t("Grand Total", "કુલ રકમ")}
                         </td>
                         <td className="right">{money(total)}</td>
