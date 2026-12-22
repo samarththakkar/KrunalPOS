@@ -12,11 +12,16 @@ import {
   Search,
   X,
   RefreshCw,
+  Banknote,
+  Smartphone,
+  ChevronRight,
+  ReceiptText,
 } from "lucide-react";
 import { api, errorText, opId } from "./api";
 import {
   amount,
   money,
+  stamp,
   parseDecimal,
   validName,
   type Bill,
@@ -24,17 +29,7 @@ import {
   type Line,
   type RequestBill,
 } from "./model";
-import {
-  Head,
-  Field,
-  SearchBox,
-  Pager,
-  useShop,
-  find,
-  Blank,
-  GujaratiInput,
-  convertWithCache,
-} from "./ui";
+import { Head, Field, SearchBox, Pager, useShop, useData, find, Blank, GujaratiInput, convertWithCache } from "./ui";
 import { transliterate } from "./names";
 type Entry = Line & { p: Product };
 export function POS({ visible }: { visible: boolean }) {
@@ -927,6 +922,74 @@ export function POS({ visible }: { visible: boolean }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+export function MyBills() {
+  const { t, show } = useShop();
+  const { data, wait, reload } = useData<Bill[]>("my-bills");
+  const rows = data || [];
+  const paid = (b: Bill) =>
+    b.online
+      ? b.cash
+        ? t("Mixed", "મિશ્ર")
+        : t("Online", "ઓનલાઇન")
+      : t("Cash", "રોકડ");
+  return (
+    <div className="products-page">
+      <Head
+        title={t("Recent bills", "તાજેતરનાં બિલ")}
+        sub={t("Tap a bill to view, reprint, or edit", "જોવા, ફરી પ્રિન્ટ કરવા કે બદલવા બિલ પર ટૅપ કરો")}
+        action={
+          <button onClick={reload} className="icon" aria-label={t("Refresh", "ફરી લોડ કરો")}>
+            <RefreshCw size={18} />
+          </button>
+        }
+      />
+      {wait || (
+        <div className="panel products-card">
+          <div className="row between" style={{ marginBottom: 8 }}>
+            <h2>
+              {t("Bills", "બિલ")} ({rows.length})
+            </h2>
+            <b>{money(rows.reduce((s, b) => s + b.total, 0))}</b>
+          </div>
+          <div className="scroll-panel products-scroll">
+            {rows.length ? (
+              rows.map((b) => (
+                <button className="flat list" key={b.no} onClick={() => show(b)}>
+                  <span className="badge">
+                    {b.online ? <Smartphone /> : <Banknote />}
+                  </span>
+                  <div className="grow">
+                    <b>
+                      #{b.no} · {paid(b)} {b.name}
+                    </b>
+                    <small>{stamp(b.date)}</small>
+                    <small className="item-summary">
+                      {b.items
+                        .map(
+                          (i) =>
+                            `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
+                        )
+                        .join(", ")}
+                    </small>
+                  </div>
+                  <div className="right">
+                    <b>{money(b.total)}</b>
+                  </div>
+                  <ChevronRight size={16} />
+                </button>
+              ))
+            ) : (
+              <Blank>
+                <ReceiptText size={30} />
+                {t("No bills yet", "હજુ સુધી કોઈ બિલ નથી")}
+              </Blank>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

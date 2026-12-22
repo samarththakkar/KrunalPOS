@@ -20,7 +20,7 @@ import { api, origin, session, errorText } from "./api";
 import { Context, Field, type Screen, type ToastKind } from "./ui";
 import { type User, type Product, type Bill } from "./model";
 import { Owner, Products, Team } from "./owner";
-import { POS } from "./pos";
+import { POS, MyBills } from "./pos";
 import { PrinterPage, Receipt } from "./printer";
 import "./style.css";
 const tr = (g: boolean) => (a: string, b: string) => (g ? b : a);
@@ -362,6 +362,7 @@ function Shop({
         ]
       : [
           ["pos", "બિલિંગ", ShoppingBag],
+          ["recent", "તાજેતરનાં બિલ", ReceiptText],
           ["printer", "પ્રિન્ટર", Printer],
         ]
   ) as [Screen, string, typeof Users][];
@@ -375,6 +376,7 @@ function Shop({
         ]
       : [
           ["pos", "બિલિંગ", ShoppingBag],
+          ["recent", "બિલ", ReceiptText],
           ["printer", "પ્રિન્ટર", Printer],
         ]
   ) as [Screen, string, typeof Users][];
@@ -467,7 +469,7 @@ function Shop({
           </div>
           <div
             className={
-              screen === "products" || screen === "pos"
+              screen === "products" || screen === "pos" || screen === "recent"
                 ? "content content-locked"
                 : "content"
             }
@@ -489,6 +491,7 @@ function Shop({
             >
               <POS visible={screen === "pos"} />
             </div>
+            {!owner && screen === "recent" && <MyBills />}
             {owner && screen === "home" && <Owner key="home" dashboard />}
             {owner && screen === "reports" && <Owner key="reports" />}
             {owner && screen === "products" && <Products />}

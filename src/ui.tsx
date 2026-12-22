@@ -13,7 +13,7 @@ import { api, type Translate, errorText } from "./api";
 import { transliterate } from "./names";
 import type { Bill, Product, User } from "./model";
 export type Screen =
-  "home" | "pos" | "products" | "reports" | "team" | "printer" | "receipt";
+  "home" | "pos" | "recent" | "products" | "reports" | "team" | "printer" | "receipt";
 export type ToastKind = "success" | "error" | "info";
 export const Context = createContext<{
   t: Translate;
@@ -174,7 +174,7 @@ export function useData<T>(url: string) {
     const onRealtime = (e: Event) => {
       const type = (e as CustomEvent<string>).detail;
       if (
-        (type === "bills" && url.startsWith("sales")) ||
+        (type === "bills" && (url.startsWith("sales") || url.startsWith("my-bills"))) ||
         (type === "users" && url.startsWith("users"))
       )
         bump((i) => i + 1);

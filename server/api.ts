@@ -439,6 +439,16 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       )[0] || null,
     );
   });
+  api.get("/my-bills", async (_, r) => {
+    r.json(
+      await db.query(
+        "select " +
+          cols +
+          " from bills where uid=$1 order by no desc limit 50",
+        [r.locals.user.id],
+      ),
+    );
+  });
   api.use("/printer", bridge());
   api.use((_, res, next) => {
     if (res.locals.user.role !== "owner") throw new Fail(403, "FORBIDDEN");
