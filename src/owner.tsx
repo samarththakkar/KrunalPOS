@@ -47,6 +47,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     [tab, select] = useState(0),
     [page, pg] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const billsScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!dropdownOpen) return;
     const onDoc = (e: MouseEvent) => {
@@ -81,6 +82,53 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     pg(0);
   }
   const { data, wait, reload } = useData<Bill[]>(url);
+  useEffect(() => {
+    if (dashboard) return;
+    const el = billsScrollRef.current;
+    if (!el) return;
+    const scroller = el.closest("main");
+    if (!scroller) return;
+    let lastY = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) lastY = e.touches[0].clientY;
+    };
+    const chain = (dy: number) => {
+      if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+        scroller.scrollTop += dy;
+      } else {
+        window.scrollBy(0, dy);
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const y = e.touches[0].clientY;
+      const dy = lastY - y;
+      lastY = y;
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      if ((dy < 0 && atTop) || (dy > 0 && atBottom)) {
+        if (e.cancelable) e.preventDefault();
+        chain(dy);
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      const dy = e.deltaY;
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      if ((dy < 0 && atTop) || (dy > 0 && atBottom)) {
+        e.preventDefault();
+        chain(dy);
+      }
+    };
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [dashboard, !!data]);
   const rows = data || [];
   const cash = rows.reduce((a, b) => a + b.cash, 0),
     online = rows.reduce((a, b) => a + b.online, 0),
@@ -501,7 +549,10 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 <b>{money(total)}</b>
               </div>
             )}
-            <div className={dashboard ? "" : "scroll-panel"}>
+            <div
+              ref={dashboard ? undefined : billsScrollRef}
+              className={dashboard ? "" : "scroll-panel"}
+            >
               {groups[dashboard ? tab : 0].length ? (
                 groups[dashboard ? tab : 0].slice(
                   page * 15,

@@ -1429,17 +1429,9 @@ button.danger-outline {
 .scroll-panel {
   max-height: calc(100dvh - 285px);
   overflow-y: auto;
-  overscroll-behavior: auto;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 12px;
-}
-@media (max-width: 900px) {
-  .scroll-panel:not(.products-scroll) {
-    max-height: none;
-    overflow: visible;
-    overscroll-behavior: auto;
-    padding-bottom: 4px;
-  }
 }
 .item-summary {
   margin-top: 2px;
