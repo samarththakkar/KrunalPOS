@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronDown,
   Download,
+  X,
   UserRound,
   Banknote,
   Smartphone,
@@ -46,6 +47,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     [selectedProducts, setSelectedProducts] = useState<string[]>([]),
     [dropdownOpen, setDropdownOpen] = useState(false),
     [exporting, setExporting] = useState(false),
+    [pdfOpen, setPdfOpen] = useState(false),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -269,11 +271,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       setExporting(false);
     }
   }
-  function exportPdf() {
-    if (!rows.length) {
-      notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
-      return;
-    }
+  function buildPdfHtml() {
     const chosen = allProducts.filter((p) => selectedProducts.includes(p.id));
     const escHtml = (s: string) =>
       s
@@ -302,7 +300,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     const chosenLabel = chosen.length
       ? " · " + chosen.map((p) => `${p.gu} (${p.weight / 1000} kg)`).join(", ")
       : "";
-    const html = `<!doctype html><html lang="gu"><head><meta charset="utf-8"/><title>Krunal Sales Report</title>
+    return `<!doctype html><html lang="gu"><head><meta charset="utf-8"/><title>Krunal Sales Report</title>
 <style>
   @page { size: A4 landscape; margin: 10mm; }
   body { font-family: "Noto Sans Gujarati", "Kohinoor Gujarati", "Gujarati Sangam MN", Inter, sans-serif; color: #152747; margin: 0; }
@@ -320,16 +318,44 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     <tbody>${bodyRows}</tbody>
     <tfoot><tr><td colspan="7" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>
   </table>
-  <script>window.onload=()=>setTimeout(()=>{window.print();},200);</script>
 </body></html>`;
-    const win = window.open("", "_blank");
-    if (!win) {
-      notice(t("Allow pop-ups to export PDF.", "PDF માટે પોપ-અપ પરવાનગી આપો."), "error");
+  }
+  function exportPdf() {
+    if (!rows.length) {
+      notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
       return;
     }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    setPdfOpen(true);
+  }
+  function printPdfReport() {
+    const html = buildPdfHtml();
+    const frame = document.createElement("iframe");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument || frame.contentWindow?.document;
+    if (!doc || !frame.contentWindow) {
+      frame.remove();
+      notice(t("Could not open print dialog.", "પ્રિન્ટ વિન્ડો ખૂલી નથી."), "error");
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      try {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      } catch {
+        notice(t("Use browser print to save PDF.", "PDF સાચવવા બ્રાઉઝર પ્રિન્ટ વાપરો."), "info");
+      } finally {
+        setTimeout(() => frame.remove(), 2000);
+      }
+    }, 250);
   }
   return (
     <>
@@ -588,6 +614,102 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             </div>
           )}
         </>
+      )}
+      {pdfOpen && (
+        <div
+          className="pdf-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("PDF Report Preview", "PDF અહેવાલ")}
+        >
+          <div className="pdf-bar">
+            <button
+              type="button"
+              className="small"
+              onClick={() => setPdfOpen(false)}
+            >
+              <X size={16} />
+              {t("Close", "બંધ કરો")}
+            </button>
+            <div className="row">
+              <button
+                type="button"
+                className="small"
+                disabled={exporting}
+                onClick={() => download("xlsx")}
+              >
+                <Download size={15} />
+                {t("Excel", "Excel")}
+              </button>
+              <button
+                type="button"
+                className="primary small"
+                onClick={printPdfReport}
+              >
+                <Printer size={15} />
+                {t("Save / Print PDF", "PDF સાચવો / પ્રિન્ટ")}
+              </button>
+            </div>
+          </div>
+          <div className="pdf-body">
+            <div className="pdf-sheet">
+              <h1>કૃણાલ સેલ્સ એજન્સી</h1>
+              <p>
+                {from} to {to}
+                {selectedProducts.length > 0
+                  ? " · " +
+                    allProducts
+                      .filter((p) => selectedProducts.includes(p.id))
+                      .map((p) => `${p.gu} (${p.weight / 1000} kg)`)
+                      .join(", ")
+                  : ""}
+              </p>
+              <div className="pdf-table-wrap">
+                <table className="pdf-table">
+                  <thead>
+                    <tr>
+                      <th>{t("Bill", "બિલ")}</th>
+                      <th>{t("Date", "તારીખ")}</th>
+                      <th>{t("Customer / Staff", "ગ્રાહક / સ્ટાફ")}</th>
+                      <th>{t("Product", "વસ્તુ")}</th>
+                      <th>{t("Weight", "વજન")}</th>
+                      <th>{t("Qty", "જથ્થો")}</th>
+                      <th className="right">{t("Price", "ભાવ")}</th>
+                      <th className="right">{t("Total", "કુલ")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.flatMap((b) =>
+                      b.items.map((i, idx) => (
+                        <tr key={`${b.no}-${i.id}-${i.unit}-${idx}`}>
+                          <td>#{b.no}</td>
+                          <td>{stamp(b.date)}</td>
+                          <td>{b.name || b.staff}</td>
+                          <td>{i.gu}</td>
+                          <td>{i.weight ? `${i.weight / 1000} kg` : "—"}</td>
+                          <td>
+                            {i.qty / 1000}{" "}
+                            {i.unit === "bag" ? "થેલી" : "કિલો"}
+                          </td>
+                          <td className="right">{money(i.rate)}</td>
+                          <td className="right">{money(i.amount)}</td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={7} className="right">
+                        {t("Grand Total", "કુલ રકમ")}
+                      </td>
+                      <td className="right">{money(total)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
