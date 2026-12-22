@@ -20,6 +20,9 @@ export const Context = createContext<{
   gu: boolean;
   user: User;
   products: Product[];
+  editingBill?: Bill;
+  editBill: (b: Bill) => void;
+  clearEditingBill: () => void;
   refresh: () => Promise<Product[]>;
   go: (s: Screen) => void;
   show: (b: Bill) => void;

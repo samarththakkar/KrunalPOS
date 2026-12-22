@@ -7,6 +7,7 @@ import {
   Settings2,
   CheckCircle,
   Plus,
+  Pencil,
   RefreshCw,
   Wifi,
 } from "lucide-react";
@@ -132,7 +133,7 @@ export function Receipt({ bill, back }: { bill: Bill; back: () => void }) {
   return <Output bill={bill} back={back} />;
 }
 function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
-  const { user, t, go } = useShop();
+  const { user, t, go, editBill } = useShop();
   const owner = user.role === "owner";
   const [cfg, config] = useState(read),
     [status, set] = useState(""),
@@ -584,15 +585,23 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
               {result(status || attempt, t)}
             </p>
           )}
-          {!settings && (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => go("pos")}
-            >
-              <Plus size={17} />
-              {t("New bill", "નવું બિલ")}
-            </button>
+          {!settings && bill && (
+            <div className="stack">
+              {(owner || bill.staffId === user.id) && (
+                <button disabled={busy} onClick={() => editBill(bill)}>
+                  <Pencil size={16} />
+                  {t("Edit bill", "બિલ બદલો")} #{bill.no}
+                </button>
+              )}
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => go("pos")}
+              >
+                <Plus size={17} />
+                {t("New bill", "નવું બિલ")}
+              </button>
+            </div>
           )}
         </div>
         {!settings && (

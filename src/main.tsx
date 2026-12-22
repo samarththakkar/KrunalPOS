@@ -239,6 +239,7 @@ function Shop({
   const [screen, setScreen] = useState<Screen>(initial),
     [previous, prev] = useState<Screen>("pos"),
     [bill, saved] = useState<Bill>(),
+    [editingBill, setEditingBill] = useState<Bill>(),
     [products, rows] = useState<Product[]>([]),
     [toast, setToast] = useState<{ msg: string; kind: ToastKind; id: number } | null>(null),
     [offline, down] = useState(false),
@@ -344,6 +345,11 @@ function Shop({
     saved(b);
     go("receipt");
   }
+  function editBill(b: Bill) {
+    setEditingBill(b);
+    go("pos");
+  }
+  const clearEditingBill = () => setEditingBill(undefined);
   const nav = (
     owner
       ? [
@@ -383,7 +389,19 @@ function Shop({
   };
   return (
     <Context.Provider
-      value={{ user, t, gu, products, refresh, go, show, notice }}
+      value={{
+        user,
+        t,
+        gu,
+        products,
+        editingBill,
+        editBill,
+        clearEditingBill,
+        refresh,
+        go,
+        show,
+        notice,
+      }}
     >
       <div className="shell">
         <aside>

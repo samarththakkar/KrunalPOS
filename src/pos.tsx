@@ -38,7 +38,18 @@ import {
 import { transliterate } from "./names";
 type Entry = Line & { p: Product };
 export function POS({ visible }: { visible: boolean }) {
-  const { user, products, t, gu, go, show, refresh, notice } = useShop();
+  const {
+    user,
+    products,
+    t,
+    gu,
+    go,
+    show,
+    refresh,
+    notice,
+    editingBill,
+    clearEditingBill,
+  } = useShop();
   const key = "ksa-pending-" + user.id;
   const [pending, hold] = useState<RequestBill | undefined>(() =>
     JSON.parse(localStorage.getItem(key) || "null"),
@@ -140,6 +151,58 @@ export function POS({ visible }: { visible: boolean }) {
     setConfirmClear(false);
   }, [total]);
   useEffect(() => {
+    if (!editingBill) return;
+    const loaded: Entry[] = editingBill.items.map((item) => {
+      const live = products.find((v) => v.id === item.id);
+      const fallback: Product = {
+        id: item.id,
+        code: item.code,
+        gu: item.gu,
+        weight: item.weight ?? 50000,
+        bag: item.unit === "bag" ? item.standard : 0,
+        kg: item.unit === "kg" ? item.standard : 0,
+        active: true,
+      };
+      return {
+        id: item.id,
+        unit: item.unit,
+        qty: item.qty,
+        rate: item.rate,
+        standard: item.standard,
+        p: live || fallback,
+      };
+    });
+    set(loaded);
+    choose(undefined);
+    checkout(false);
+    pay(
+      editingBill.online > 0
+        ? editingBill.cash > 0
+          ? 2
+          : 1
+        : 0,
+    );
+    payer(editingBill.name || "");
+    inCash(editingBill.cash > 0 ? String(editingBill.cash / 100) : "");
+    inOnline(editingBill.online > 0 ? String(editingBill.online / 100) : "");
+    setCashGiven("");
+    setConfirmClear(false);
+    err("");
+  }, [editingBill]);
+  function cancelEdit() {
+    clearEditingBill();
+    set([]);
+    choose(undefined);
+    checkout(false);
+    pay(0);
+    payer("");
+    inCash("");
+    inOnline("");
+    setCashGiven("");
+    setConfirmClear(false);
+    err("");
+  }
+  useEffect(() => {
     if (visible)
       api<Bill | null>("last")
         .then(latest)
@@ -234,6 +297,56 @@ export function POS({ visible }: { visible: boolean }) {
         err(t("Check the Gujarati name.", "ગુજરાતીમાં નામ તપાસો."));
         return;
       }
+    }
+    if (editingBill) {
+      lock.current = true;
+      wait(true);
+      err("");
+      try {
+        const bill = await api<Bill>(
+          "bills/" + editingBill.no,
+          {
+            lines,
+            name: mode ? name : "",
+            cash: tender,
+            online: total - tender,
+          },
+          "PATCH",
+        );
+        clearEditingBill();
+        set([]);
+        checkout(false);
+        pay(0);
+        payer("");
+        inCash("");
+        inOnline("");
+        setCashGiven("");
+        setConfirmClear(false);
+        if (last?.no === bill.no) latest(bill);
+        notice(
+          t(
+            `Bill #${bill.no} updated (${money(bill.total)})`,
+            `બિલ #${bill.no} અપડેટ થયું (${money(bill.total)})`,
+          ),
+          "success",
+        );
+        show(bill);
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          ["STALE", "INVALID", "PAYMENT", "AMOUNT", "QUANTITY"].includes(
+            e.message,
+          )
+        ) {
+          checkout(false);
+          refresh().catch(() => {});
+        }
+        err(errorText(e, t));
+      } finally {
+        lock.current = false;
+        wait(false);
+      }
+      return;
     }
     lock.current = true;
     wait(true);
@@ -586,7 +699,10 @@ export function POS({ visible }: { visible: boolean }) {
               onClick={save}
             >
               <Check size={18} />
-              {t("Save bill", "બિલ સાચવો")} · {money(total)}
+              {editingBill
+                ? `${t("Update bill", "બિલ અપડેટ કરો")} #${editingBill.no}`
+                : t("Save bill", "બિલ સાચવો")}{" "}
+              · {money(total)}
             </button>
           </div>
           {summary}
@@ -596,10 +712,23 @@ export function POS({ visible }: { visible: boolean }) {
   return (
     <div className="pos-page">
       <Head
-        title={t("New bill", "નવું બિલ")}
-        sub={t("Sales counter", "વેચાણ કેન્દ્ર")}
+        title={
+          editingBill
+            ? `${t("Edit bill", "બિલ બદલો")} #${editingBill.no}`
+            : t("New bill", "નવું બિલ")
+        }
+        sub={
+          editingBill
+            ? t("Changes keep this bill number", "આ જ બિલ નંબર રહેશે")
+            : t("Sales counter", "વેચાણ કેન્દ્ર")
+        }
         action={
-          last ? (
+          editingBill ? (
+            <button onClick={cancelEdit}>
+              <X size={17} />
+              {t("Cancel", "રદ કરો")}
+            </button>
+          ) : last ? (
             <button onClick={() => show(last)}>
               <Clock3 size={17} />
               {t("Last bill", "છેલ્લું બિલ")} #{last.no}

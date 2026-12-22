@@ -392,6 +392,41 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     notify("bills");
     res.json(saved);
   });
+  api.patch("/bills/:no", async (req, res) => {
+    const billNo = z.coerce.number().int().positive().parse(req.params.no);
+    const b = z
+      .object({
+        lines,
+        cash: value,
+        online: value,
+        name: z.string().trim().max(90),
+      })
+      .parse(req.body);
+    const u: User = res.locals.user;
+    const updated = await db.tx(async (q) => {
+      const [existing] = await q<Bill>(
+        "select " + cols + " from bills where no=$1 for update",
+        [billNo],
+      );
+      if (!existing) throw new Fail(404, "MISSING");
+      if (u.role !== "owner" && existing.staffId !== u.id)
+        throw new Fail(403, "FORBIDDEN");
+      const { items, total } = await quote(q, b.lines);
+      if (
+        b.cash + b.online !== total ||
+        (b.online ? !validName(b.name) : !!b.name)
+      )
+        throw new Fail(400, "PAYMENT");
+      const [row] = await q<Bill>(
+        "update bills set items=$2,total=$3,cash=$4,online=$5,name=$6 where no=$1 returning " +
+          cols,
+        [billNo, JSON.stringify(items), total, b.cash, b.online, b.name],
+      );
+      return row;
+    });
+    notify("bills");
+    res.json(updated);
+  });
   api.get("/last", async (_, r) => {
     r.json(
       (
