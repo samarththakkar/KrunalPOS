@@ -795,9 +795,12 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             placeholder="50"
             defaultValue={p ? String(p.weight / 1000) : "50"}
           />
-          <label className="span2">
-            {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
+          <div className="span2 field">
+            <label htmlFor="product-gu-name">
+              {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
+            </label>
             <GujaratiInput
+              id="product-gu-name"
               name="gu"
               maxLength={80}
               required
@@ -812,7 +815,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
                 "અંગ્રેજીમાં લખો અને ગુજરાતી સૂચન પસંદ કરો અથવા બહાર ટૅપ કરો.",
               )}
             </small>
-          </label>
+          </div>
           <Field
             title={t("Bag rate ₹", "થેલી ભાવ ₹")}
             name="bag"

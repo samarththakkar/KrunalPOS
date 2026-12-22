@@ -655,9 +655,12 @@ export function POS({ visible }: { visible: boolean }) {
                     <h2>{money(total)}</h2>
                   </div>
                 )}
-                <label>
-                  {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
+                <div className="field">
+                  <label htmlFor="online-payer-name">
+                    {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
+                  </label>
                   <GujaratiInput
+                    id="online-payer-name"
                     inputRef={nameInput}
                     maxLength={90}
                     value={name}
@@ -672,7 +675,7 @@ export function POS({ visible }: { visible: boolean }) {
                       "અંગ્રેજીમાં લખો અને ગુજરાતી સૂચન પસંદ કરો અથવા બહાર ટૅપ કરો.",
                     )}
                   </small>
-                </label>
+                </div>
               </>
             )}
             {!paid && (

@@ -214,8 +214,9 @@ export function GujaratiInput({
 }) {
   const [chips, setChips] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
-  const match = value.match(/([a-z]+)$/i);
+  const match = value.match(/([a-z]+)\s*$/i);
   const activeWord = match ? match[1] : "";
+  const activeStart = match ? match.index! : -1;
 
   useEffect(() => {
     window.clearTimeout(timer.current);
@@ -224,11 +225,14 @@ export function GujaratiInput({
       setChips([]);
       return;
     }
+    const localGuess = transliterate(key);
+    const fallback = localGuess && localGuess !== key ? [localGuess] : [];
     const cached = guClientCache.get(key);
     if (cached) {
       setChips(cached);
       return;
     }
+    setChips(fallback);
     let alive = true;
     timer.current = window.setTimeout(() => {
       api<{ suggestions: string[] }>(
@@ -236,13 +240,17 @@ export function GujaratiInput({
       )
         .then((res) => {
           const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
-          if (list.length) guClientCache.set(key, list);
-          if (alive) setChips(list);
+          if (list.length) {
+            guClientCache.set(key, list);
+            if (alive) setChips(list);
+          } else if (alive) {
+            setChips(fallback);
+          }
         })
         .catch(() => {
-          if (alive) setChips([]);
+          if (alive) setChips(fallback);
         });
-    }, 180);
+    }, 150);
     return () => {
       alive = false;
       window.clearTimeout(timer.current);
@@ -250,8 +258,8 @@ export function GujaratiInput({
   }, [activeWord]);
 
   function pick(guWord: string) {
-    if (!activeWord) return;
-    const prefix = value.slice(0, value.length - activeWord.length);
+    if (!activeWord || activeStart < 0) return;
+    const prefix = value.slice(0, activeStart);
     onValue(prefix + guWord + " ");
     setChips([]);
   }
