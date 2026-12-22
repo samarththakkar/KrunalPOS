@@ -451,9 +451,9 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
                     change({ width: Number(e.target.value) as Config["width"] })
                   }
                 >
-                  <option value={576}>80 mm · 576</option>
-                  <option value={512}>80 mm · 512</option>
-                  <option value={384}>58 mm · 384</option>
+                  <option value={576}>3 inch (76 mm) · 576</option>
+                  <option value={512}>3 inch (76 mm) · 512</option>
+                  <option value={384}>2 inch (58 mm) · 384</option>
                 </select>
               </label>
               {cfg.route !== "system" ? (

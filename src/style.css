@@ -994,7 +994,7 @@ button.flat.list {
 }
 @media print {
   @page {
-    size: 80mm auto;
+    size: 3in auto;
     margin: 0;
   }
   body > *:not(.print-only) {
@@ -1002,7 +1002,7 @@ button.flat.list {
   }
   body,
   html {
-    width: 80mm;
+    width: 3in;
     height: auto;
     position: static;
     overflow: visible;
@@ -1013,9 +1013,9 @@ button.flat.list {
   .print-only {
     display: block !important;
     width: 72mm;
-    max-width: 80mm;
+    max-width: 3in;
     margin: 0 auto;
-    padding: 3mm 2mm;
+    padding: 2mm 1.5mm;
   }
   .paper {
     width: 100%;
