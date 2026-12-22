@@ -316,6 +316,38 @@ function Shop({
     document.documentElement.lang = gu ? "gu" : "en";
   }, [gu]);
   useEffect(() => {
+    const isInput = (el: EventTarget | null): el is HTMLElement =>
+      el instanceof HTMLInputElement
+        ? !["checkbox", "radio", "button", "submit"].includes(el.type)
+        : el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+    let scrollTimer: number | undefined;
+    const onFocusIn = (e: FocusEvent) => {
+      if (isInput(e.target)) {
+        document.body.classList.add("kbd-open");
+        const target = e.target;
+        window.clearTimeout(scrollTimer);
+        scrollTimer = window.setTimeout(() => {
+          target.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 220);
+      }
+    };
+    const onFocusOut = () => {
+      window.setTimeout(() => {
+        if (!isInput(document.activeElement)) {
+          document.body.classList.remove("kbd-open");
+        }
+      }, 60);
+    };
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      document.body.classList.remove("kbd-open");
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+  useEffect(() => {
     window.history.replaceState({ screen: initial }, "");
     const onPop = (e: PopStateEvent) => {
       const next = e.state?.screen as Screen | undefined;

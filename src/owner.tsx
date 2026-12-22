@@ -639,14 +639,24 @@ export function Products() {
         sub={String(products.length) + " " + t("products", "વસ્તુઓ")}
         action={
           bulk ? (
-            <button
-              onClick={() => {
-                mode(false);
-                update({});
-              }}
-            >
-              {t("Cancel", "રદ કરો")}
-            </button>
+            <div className="row head-actions">
+              <button
+                className="small"
+                onClick={() => {
+                  mode(false);
+                  update({});
+                }}
+              >
+                {t("Cancel", "રદ કરો")}
+              </button>
+              <button
+                className="primary small"
+                disabled={busy || !Object.keys(rates).length}
+                onClick={save}
+              >
+                {t("Save rates", "ભાવ સાચવો")}
+              </button>
+            </div>
           ) : (
             <div className="row head-actions">
               <button
@@ -676,15 +686,6 @@ export function Products() {
               page(0);
             }}
           />
-          {bulk && (
-            <button
-              className="primary"
-              disabled={busy || !Object.keys(rates).length}
-              onClick={save}
-            >
-              {t("Save rates", "ભાવ સાચવો")}
-            </button>
-          )}
         </div>
         <div className="scroll-panel products-scroll">
           {all.slice(pg * 12, pg * 12 + 12).map((p) =>
@@ -776,7 +777,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
     }
   }
   return (
-    <>
+    <div className="pos-scroll-view">
       <Head title={t("Product details", "વસ્તુની વિગતો")} back={close} />
       <form className="panel stack" onSubmit={save}>
         <div className="grid2">
@@ -849,7 +850,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
           {t("Save product", "વસ્તુ સાચવો")}
         </button>
       </form>
-    </>
+    </div>
   );
 }
 export function Team() {

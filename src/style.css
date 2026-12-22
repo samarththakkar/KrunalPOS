@@ -1401,6 +1401,9 @@ button.danger-outline {
   padding-bottom: 4px;
 }
 @media (max-width: 900px) {
+  body.kbd-open aside {
+    display: none !important;
+  }
   .shell > main {
     display: flex;
     flex-direction: column;
@@ -1411,6 +1414,7 @@ button.danger-outline {
     max-width: 100%;
   }
   .products-page .heading {
+    width: 100%;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
@@ -1418,12 +1422,35 @@ button.danger-outline {
   .products-page .head-actions {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
   }
   .products-page .head-actions button {
     width: 100%;
+    min-width: 0;
     white-space: nowrap;
+  }
+  .search {
+    min-width: 0;
+    width: 100%;
+  }
+  .rategrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 12px 0;
+    align-items: end;
+  }
+  .rategrid > b {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .rategrid input {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 }
 .scroll-panel {
