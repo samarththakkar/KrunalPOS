@@ -25,6 +25,8 @@ import {
   useData,
   useShop,
   find,
+  GujaratiInput,
+  convertWithCache,
 } from "./ui";
 import { api, errorText, native, dayLabel } from "./api";
 import { transliterate } from "./names";
@@ -749,7 +751,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
-    const guValue = transliterate(guName);
+    const guValue = convertWithCache(guName);
     setGuName(guValue);
     wait(true);
     const kgText = String(data.kg || "").trim();
@@ -795,27 +797,19 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
           />
           <label className="span2">
             {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
-            <input
+            <GujaratiInput
               name="gu"
               maxLength={80}
               required
               autoFocus={!p}
-              autoComplete="off"
-              spellCheck={false}
-              enterKeyHint="done"
               placeholder={t("e.g. Amul Dan", "દા.ત. Amul Dan")}
               value={guName}
-              onChange={(e) => setGuName(e.target.value)}
-              onBlur={() => setGuName(transliterate(guName))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                  e.currentTarget.blur();
-              }}
+              onValue={setGuName}
             />
             <small>
               {t(
-                "Type in English and tap outside. Check the Gujarati spelling.",
-                "અંગ્રેજીમાં લખીને બહાર ટૅપ કરો. ગુજરાતી જોડણી તપાસો.",
+                "Type in English and tap a Gujarati suggestion or tap outside.",
+                "અંગ્રેજીમાં લખો અને ગુજરાતી સૂચન પસંદ કરો અથવા બહાર ટૅપ કરો.",
               )}
             </small>
           </label>

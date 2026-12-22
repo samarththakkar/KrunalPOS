@@ -24,7 +24,17 @@ import {
   type Line,
   type RequestBill,
 } from "./model";
-import { Head, Field, SearchBox, Pager, useShop, find, Blank } from "./ui";
+import {
+  Head,
+  Field,
+  SearchBox,
+  Pager,
+  useShop,
+  find,
+  Blank,
+  GujaratiInput,
+  convertWithCache,
+} from "./ui";
 import { transliterate } from "./names";
 type Entry = Line & { p: Product };
 export function POS({ visible }: { visible: boolean }) {
@@ -216,8 +226,8 @@ export function POS({ visible }: { visible: boolean }) {
     if (lock.current) return;
     if (!pending) {
       if (!paid || changed || !cart.length) return;
-      if (mode && transliterate(name) !== name) {
-        payer(transliterate(name));
+      if (mode && convertWithCache(name) !== name) {
+        payer(convertWithCache(name));
         return;
       }
       if (mode && !validName(name)) {
@@ -534,27 +544,19 @@ export function POS({ visible }: { visible: boolean }) {
                 )}
                 <label>
                   {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
-                  <input
-                    ref={nameInput}
+                  <GujaratiInput
+                    inputRef={nameInput}
                     maxLength={90}
-                    autoComplete="off"
-                    spellCheck={false}
                     value={name}
-                    enterKeyHint="done"
-                    onChange={(e) => {
-                      payer(e.target.value);
+                    onValue={(next) => {
+                      payer(next);
                       err("");
-                    }}
-                    onBlur={() => payer(transliterate(name))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                        e.currentTarget.blur();
                     }}
                   />
                   <small>
                     {t(
-                      "Type in English and tap outside. Check the Gujarati spelling.",
-                      "અંગ્રેજીમાં લખીને બહાર ટૅપ કરો. ગુજરાતી જોડણી તપાસો.",
+                      "Type in English and tap a Gujarati suggestion or tap outside.",
+                      "અંગ્રેજીમાં લખો અને ગુજરાતી સૂચન પસંદ કરો અથવા બહાર ટૅપ કરો.",
                     )}
                   </small>
                 </label>
@@ -579,7 +581,7 @@ export function POS({ visible }: { visible: boolean }) {
                 (mode === 0 &&
                   !!cashGiven.trim() &&
                   (!Number.isFinite(cashChange) || cashChange < 0)) ||
-                (!!mode && !validName(transliterate(name)))
+                (!!mode && !validName(convertWithCache(name)))
               }
               onClick={save}
             >

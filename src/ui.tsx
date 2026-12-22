@@ -3,11 +3,14 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react";
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Search, X } from "lucide-react";
 import { api, type Translate, errorText } from "./api";
+import { transliterate } from "./names";
 import type { Bill, Product, User } from "./model";
 export type Screen =
   "home" | "pos" | "products" | "reports" | "team" | "printer" | "receipt";
@@ -185,6 +188,108 @@ export function useData<T>(url: string) {
     <Blank>{t("Loading…", "લોડ થઈ રહ્યું છે…")}</Blank>
   ) : null;
   return { data, reload, wait };
+}
+const guClientCache = new Map<string, string[]>();
+export function convertWithCache(text: string) {
+  return text.trim().replace(/[a-z]+/gi, (w) => {
+    const cached = guClientCache.get(w.toLowerCase());
+    return cached?.[0] || transliterate(w);
+  });
+}
+export function GujaratiInput({
+  value,
+  onValue,
+  inputRef,
+  ...attrs
+}: Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "value" | "onChange" | "onBlur" | "onKeyDown"
+> & {
+  value: string;
+  onValue: (next: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
+}) {
+  const [chips, setChips] = useState<string[]>([]);
+  const timer = useRef<number | undefined>(undefined);
+  const match = value.match(/([a-z]+)$/i);
+  const activeWord = match ? match[1] : "";
+
+  useEffect(() => {
+    window.clearTimeout(timer.current);
+    const key = activeWord.toLowerCase();
+    if (!key) {
+      setChips([]);
+      return;
+    }
+    const cached = guClientCache.get(key);
+    if (cached) {
+      setChips(cached);
+      return;
+    }
+    let alive = true;
+    timer.current = window.setTimeout(() => {
+      api<{ suggestions: string[] }>(
+        "transliterate?text=" + encodeURIComponent(activeWord),
+      )
+        .then((res) => {
+          const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
+          if (list.length) guClientCache.set(key, list);
+          if (alive) setChips(list);
+        })
+        .catch(() => {
+          if (alive) setChips([]);
+        });
+    }, 180);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer.current);
+    };
+  }, [activeWord]);
+
+  function pick(guWord: string) {
+    if (!activeWord) return;
+    const prefix = value.slice(0, value.length - activeWord.length);
+    onValue(prefix + guWord + " ");
+    setChips([]);
+  }
+
+  return (
+    <>
+      <input
+        {...attrs}
+        ref={inputRef}
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+        onBlur={() => {
+          const converted = convertWithCache(value);
+          if (converted !== value) onValue(converted);
+          setChips([]);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing)
+            e.currentTarget.blur();
+        }}
+      />
+      {chips.length > 0 && (
+        <div className="gu-suggestions" role="listbox" aria-label="Gujarati suggestions">
+          {chips.map((word) => (
+            <button
+              type="button"
+              key={word}
+              className="gu-chip"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(word)}
+            >
+              {word}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }
 export function find(products: Product[], q: string) {
   const s = q.trim().toLowerCase(),

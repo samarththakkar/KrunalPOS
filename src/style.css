@@ -1530,6 +1530,31 @@ button.danger-outline {
 .quick-card.in-cart > b {
   padding-right: 30px;
 }
+.gu-suggestions {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px 0;
+}
+.gu-suggestions::-webkit-scrollbar {
+  display: none;
+}
+.gu-chip {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #edf4ff;
+  border: 1px solid #bfd3f5;
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 560;
+}
+.gu-chip:enabled:hover {
+  background: #dbe9ff;
+}
 .chip-scroll {
   display: flex;
   flex-wrap: wrap;

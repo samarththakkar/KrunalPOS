@@ -292,6 +292,37 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     next();
   });
   api.get("/me", (_, r) => r.json(r.locals.user));
+  const guCache = new Map<string, string[]>();
+  api.get("/transliterate", async (req, res) => {
+    const raw = String(req.query.text || "").trim().slice(0, 60);
+    if (!raw || !/[a-z]/i.test(raw)) return res.json({ suggestions: [] });
+    const key = raw.toLowerCase();
+    const hit = guCache.get(key);
+    if (hit) return res.json({ suggestions: hit });
+    try {
+      const url =
+        "https://inputtools.google.com/request?text=" +
+        encodeURIComponent(raw) +
+        "&itc=gu-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage";
+      const r = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      if (!r.ok) return res.json({ suggestions: [] });
+      const data = (await r.json()) as any;
+      const list: string[] =
+        data?.[0] === "SUCCESS" && Array.isArray(data?.[1]?.[0]?.[1])
+          ? data[1][0][1].filter((x: unknown): x is string => typeof x === "string")
+          : [];
+      if (list.length) {
+        if (guCache.size >= 500) {
+          const oldest = guCache.keys().next().value;
+          if (oldest) guCache.delete(oldest);
+        }
+        guCache.set(key, list);
+      }
+      res.json({ suggestions: list });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  });
   api.post("/logout", async (_req, res) => {
     await db.query("update users set session_id=null where id=$1", [
       res.locals.user.id,
