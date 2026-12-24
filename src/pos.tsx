@@ -1003,11 +1003,6 @@ export function POS({ visible }: { visible: boolean }) {
                           </small>
                           <div className="row between quick-price">
                             <span>{money(v.bag)}</span>
-                            <small>
-                              {v.kg > 0
-                                ? `${money(v.kg)}/${unitName("kg")}`
-                                : t("Bag only", "ફક્ત થેલી")}
-                            </small>
                           </div>
                           {inCart.length > 0 && (
                             <span className="pill mini-pill">
