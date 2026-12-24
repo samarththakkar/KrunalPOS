@@ -46,9 +46,87 @@ export function POS({ visible }: { visible: boolean }) {
     clearEditingBill,
   } = useShop();
   const key = "ksa-pending-" + user.id;
+  const queueKey = "ksa-queue-" + user.id;
   const [pending, hold] = useState<RequestBill | undefined>(() =>
     JSON.parse(localStorage.getItem(key) || "null"),
   );
+  const [queue, setQueue] = useState<RequestBill[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(queueKey) || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [syncingQueue, setSyncingQueue] = useState(false);
+  const syncingRef = useRef(false);
+  function saveQueue(next: RequestBill[]) {
+    setQueue(next);
+    if (next.length) localStorage.setItem(queueKey, JSON.stringify(next));
+    else localStorage.removeItem(queueKey);
+  }
+  async function flushQueue(manual = false) {
+    if (syncingRef.current) return;
+    let items: RequestBill[] = [];
+    try {
+      items = JSON.parse(localStorage.getItem(queueKey) || "[]");
+    } catch {
+      items = [];
+    }
+    if (!items.length) return;
+    syncingRef.current = true;
+    setSyncingQueue(true);
+    let synced = 0;
+    const remaining: RequestBill[] = [];
+    let failedErr: unknown = null;
+    for (let i = 0; i < items.length; i++) {
+      const b = items[i];
+      try {
+        const savedBill = await api<Bill>("bills", b);
+        latest(savedBill);
+        synced++;
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          ["STALE", "INVALID", "PAYMENT", "AMOUNT", "QUANTITY", "REUSED"].includes(
+            e.message,
+          )
+        ) {
+          failedErr = e;
+          continue;
+        }
+        remaining.push(...items.slice(i));
+        failedErr = e;
+        break;
+      }
+    }
+    saveQueue(remaining);
+    syncingRef.current = false;
+    setSyncingQueue(false);
+    if (synced > 0) {
+      notice(
+        t(
+          `Synced ${synced} offline bill${synced > 1 ? "s" : ""}.`,
+          `${synced} ઓફલાઇન બિલ સિંક થયા.`,
+        ),
+        "success",
+      );
+      refresh().catch(() => {});
+    } else if (manual && failedErr) {
+      notice(errorText(failedErr, t), "error");
+    }
+  }
+  useEffect(() => {
+    const onOnline = () => void flushQueue(false);
+    window.addEventListener("online", onOnline);
+    const id = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) void flushQueue(false);
+    }, 15000);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(id);
+    };
+  }, []);
   const [q, search] = useState(""),
     [pg, page] = useState(0),
     [browse, list] = useState(false),
@@ -418,12 +496,42 @@ export function POS({ visible }: { visible: boolean }) {
           )}
         </p>
         {warning}
-        <button className="primary" disabled={busy} onClick={save}>
-          <RefreshCw size={18} />
-          {busy
-            ? t("Saving…", "સાચવી રહ્યા છીએ…")
-            : t("Retry safely", "ફરી પ્રયાસ કરો")}
-        </button>
+        <div className="row wrap">
+          <button className="primary grow" disabled={busy} onClick={save}>
+            <RefreshCw size={18} />
+            {busy
+              ? t("Saving…", "સાચવી રહ્યા છીએ…")
+              : t("Retry safely", "ફરી પ્રયાસ કરો")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const next = [...queue, pending];
+              saveQueue(next);
+              localStorage.removeItem(key);
+              hold(undefined);
+              set([]);
+              checkout(false);
+              pay(0);
+              payer("");
+              inCash("");
+              inOnline("");
+              setCashGiven("");
+              setConfirmClear(false);
+              err("");
+              notice(
+                t(
+                  "Queued offline. Will sync automatically when online.",
+                  "ઓફલાઇન કતારમાં ઉમેર્યું. ઇન્ટરનેટ આવતાં આપમેળે સિંક થશે.",
+                ),
+                "info",
+              );
+            }}
+          >
+            {t("Queue & new bill", "પછી સિંક કરો")}
+          </button>
+        </div>
       </div>
     );
   const stale = changed && (
@@ -766,6 +874,27 @@ export function POS({ visible }: { visible: boolean }) {
           )
         }
       />
+      {queue.length > 0 && (
+        <div className="info row between" role="status" style={{ margin: 0 }}>
+          <small style={{ color: "inherit", fontWeight: 600 }}>
+            {t(
+              `${queue.length} offline bill${queue.length > 1 ? "s" : ""} waiting to sync`,
+              `${queue.length} ઓફલાઇન બિલ સિંક બાકી`,
+            )}
+          </small>
+          <button
+            type="button"
+            className="small"
+            disabled={syncingQueue}
+            onClick={() => void flushQueue(true)}
+          >
+            <RefreshCw size={14} />
+            {syncingQueue
+              ? t("Syncing…", "સિંક…")
+              : t("Sync now", "સિંક કરો")}
+          </button>
+        </div>
+      )}
       {warning}
       {stale}
       <div className="pos-body">

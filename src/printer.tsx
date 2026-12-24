@@ -15,7 +15,7 @@ import { Head, useShop, Field } from "./ui";
 import { api, native, type Translate } from "./api";
 import { esc, privateHost } from "./esc";
 import { receiptRows, raster, base64 } from "./receipt";
-import type { Bill } from "./model";
+import { type Bill, type BillEdit, stamp, money } from "./model";
 type Config = {
   route: "system" | "lan" | "bridge" | "bt";
   width: 384 | 512 | 576;
@@ -141,7 +141,8 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
     [bridge, host] = useState(""),
     [paired, devices] = useState<{ name: string; address: string }[]>([]);
   const [settings, show] = useState(!bill),
-    [confirm, ask] = useState(false);
+    [confirm, ask] = useState(false),
+    [history, setHistory] = useState<BillEdit[]>([]);
   const key = bill ? "receipt-" + bill.op : "";
   const [attempt, tried] = useState(key ? localStorage.getItem(key) || "" : "");
   const [editable, allow] = useState(false),
@@ -164,6 +165,23 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
     }
   }
   const alive = useRef(true);
+  useEffect(() => {
+    if (!bill) {
+      setHistory([]);
+      return;
+    }
+    let live = true;
+    api<BillEdit[]>(`bills/${bill.no}/history`)
+      .then((h) => {
+        if (live && Array.isArray(h)) setHistory(h);
+      })
+      .catch(() => {
+        if (live) setHistory([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [bill?.no, bill?.total]);
   useEffect(() => {
     alive.current = true;
     api("printer")
@@ -610,6 +628,56 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
           </div>
         )}
       </div>
+      {!settings && history.length > 0 && (
+        <div className="panel stack" style={{ marginTop: 14 }}>
+          <h3>
+            {t("Edit history", "ફેરફારનો ઇતિહાસ")} ({history.length})
+          </h3>
+          {history.map((h) => {
+            const oldSummary = h.oldItems
+              .map(
+                (i) =>
+                  `${i.gu} ${i.qty / 1000}${i.unit === "bag" ? " bag" : " kg"} × ${money(i.rate)}`,
+              )
+              .join(", ");
+            const newSummary = h.newItems
+              .map(
+                (i) =>
+                  `${i.gu} ${i.qty / 1000}${i.unit === "bag" ? " bag" : " kg"} × ${money(i.rate)}`,
+              )
+              .join(", ");
+            return (
+              <div key={h.id} className="list stack" style={{ gap: 4 }}>
+                <div className="row between">
+                  <b>{h.editedBy}</b>
+                  <small>{stamp(h.editedAt)}</small>
+                </div>
+                <small>
+                  <b>{money(h.oldTotal)}</b> → <b>{money(h.newTotal)}</b>
+                </small>
+                {oldSummary !== newSummary && (
+                  <small>
+                    {t("Before", "પહેલાં")}: {oldSummary}
+                    <br />
+                    {t("After", "પછી")}: {newSummary}
+                  </small>
+                )}
+                {(h.oldCash !== h.newCash ||
+                  h.oldOnline !== h.newOnline ||
+                  h.oldName !== h.newName) && (
+                  <small>
+                    {t("Payment", "ચુકવણી")}:{" "}
+                    {money(h.oldCash)}/{money(h.oldOnline)}
+                    {h.oldName ? ` (${h.oldName})` : ""} →{" "}
+                    {money(h.newCash)}/{money(h.newOnline)}
+                    {h.newName ? ` (${h.newName})` : ""}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {createPortal(
         <div
           className="print-only"

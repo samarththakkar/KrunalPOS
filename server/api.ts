@@ -17,6 +17,7 @@ import {
   sample,
   amount,
   validName,
+  summarizeProducts,
 } from "../src/model";
 import { bridge } from "./bridge";
 import { exportSales } from "./export";
@@ -435,10 +436,52 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           cols,
         [billNo, JSON.stringify(items), total, b.cash, b.online, b.name],
       );
+      await q(
+        `insert into bill_edits(
+          bill_no, edited_by, old_total, new_total, old_items, new_items,
+          old_cash, new_cash, old_online, new_online, old_name, new_name
+        ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [
+          billNo,
+          u.name,
+          existing.total,
+          total,
+          JSON.stringify(existing.items),
+          JSON.stringify(items),
+          existing.cash,
+          b.cash,
+          existing.online,
+          b.online,
+          existing.name,
+          b.name,
+        ],
+      );
       return row;
     });
     notify("bills");
     res.json(updated);
+  });
+  api.get("/bills/:no/history", async (req, res) => {
+    const billNo = z.coerce.number().int().positive().parse(req.params.no);
+    const u: User = res.locals.user;
+    const [existing] = await db.query<{ staffId: string }>(
+      'select uid as "staffId" from bills where no=$1',
+      [billNo],
+    );
+    if (!existing) throw new Fail(404, "MISSING");
+    if (u.role !== "owner" && existing.staffId !== u.id)
+      throw new Fail(403, "FORBIDDEN");
+    const history = await db.query(
+      `select id, bill_no as "billNo", edited_by as "editedBy", edited_at as "editedAt",
+        old_total::float8 as "oldTotal", new_total::float8 as "newTotal",
+        old_items as "oldItems", new_items as "newItems",
+        old_cash::float8 as "oldCash", new_cash::float8 as "newCash",
+        old_online::float8 as "oldOnline", new_online::float8 as "newOnline",
+        old_name as "oldName", new_name as "newName"
+      from bill_edits where bill_no=$1 order by edited_at desc, id desc`,
+      [billNo],
+    );
+    res.json(history);
   });
   api.get("/last", async (_, r) => {
     r.json(
@@ -545,13 +588,28 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     res.json({ ok: true });
   });
   api.get("/sales", async (req, res) => {
-    const { from, to, format, product: productFilter, report } = z
+    const {
+      from,
+      to,
+      format,
+      product: productFilter,
+      report,
+      limit: limitParam,
+      offset: offsetParam,
+      summary,
+    } = z
       .object({
         from: z.iso.date(),
         to: z.iso.date(),
         format: z.enum(["xlsx", "csv"]).optional(),
-        report: z.enum(["bills", "summary", "online"]).optional().default("bills"),
+        report: z
+          .enum(["bills", "summary", "online"])
+          .optional()
+          .default("bills"),
         product: z.string().trim().max(2000).optional(),
+        limit: z.coerce.number().int().min(1).max(200).optional(),
+        offset: z.coerce.number().int().min(0).optional(),
+        summary: z.enum(["1", "true"]).optional(),
       })
       .parse(req.query);
     if (from > to) throw new Fail(400, "INVALID");
@@ -563,11 +621,99 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       : [];
     for (const id of selectedIds) productId.parse(id);
     const idSet = new Set(selectedIds);
+    const startTs = from + "T00:00:00+05:30";
+    const endTs = to + "T00:00:00+05:30";
+
+    if (summary && !format && idSet.size === 0) {
+      const pageLimit = limitParam ?? 50;
+      const pageOffset = offsetParam ?? 0;
+      const onlyOnline = report === "online";
+      const whereClause = onlyOnline
+        ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and online > 0"
+        : "where date >= $1 and date < $2::timestamptz + interval '24 hours'";
+      const [agg] = await db.query<{
+        totalCount: number;
+        totalCash: number;
+        totalOnline: number;
+        totalAmount: number;
+        onlineCount: number;
+        onlineTotal: number;
+      }>(
+        `select
+          count(*)::int as "totalCount",
+          coalesce(sum(cash), 0)::float8 as "totalCash",
+          coalesce(sum(online), 0)::float8 as "totalOnline",
+          coalesce(sum(total), 0)::float8 as "totalAmount",
+          count(*) filter (where online > 0)::int as "onlineCount",
+          coalesce(sum(online) filter (where online > 0), 0)::float8 as "onlineTotal"
+        from bills where date >= $1 and date < $2::timestamptz + interval '24 hours'`,
+        [startTs, endTs],
+      );
+      const summaryRows = await db.query<{
+        id: string;
+        code: string;
+        gu: string;
+        weight: number | null;
+        unit: "bag" | "kg";
+        rate: number;
+        qty: number;
+        total: number;
+        bills: number;
+      }>(
+        `select
+          (item->>'id') as id,
+          (item->>'code') as code,
+          (item->>'gu') as gu,
+          nullif(item->>'weight', '')::int as weight,
+          (item->>'unit') as unit,
+          (item->>'rate')::float8 as rate,
+          sum((item->>'qty')::bigint)::float8 as qty,
+          sum((item->>'amount')::bigint)::float8 as total,
+          count(distinct b.no)::int as bills
+        from bills b, jsonb_array_elements(b.items) as item
+        where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours'
+        group by item->>'id', item->>'code', item->>'gu', nullif(item->>'weight', '')::int, item->>'unit', (item->>'rate')::float8
+        order by (item->>'code') asc, (item->>'unit') asc, (item->>'rate')::float8 desc`,
+        [startTs, endTs],
+      );
+      const totalBags =
+        summaryRows
+          .filter((r) => r.unit === "bag")
+          .reduce((s, r) => s + r.qty, 0) / 1000;
+      const totalKg =
+        summaryRows
+          .filter((r) => r.unit === "kg")
+          .reduce((s, r) => s + r.qty, 0) / 1000;
+      const rows =
+        report === "summary"
+          ? []
+          : await db.query<Bill>(
+              `select ${cols} from bills ${whereClause} order by no asc limit $3 offset $4`,
+              [startTs, endTs, pageLimit, pageOffset],
+            );
+      return res.json({
+        rows,
+        totalCount: onlyOnline ? agg.onlineCount : agg.totalCount,
+        totalCash: agg.totalCash,
+        totalOnline: agg.totalOnline,
+        totalAmount: agg.totalAmount,
+        totalBags,
+        totalKg,
+        onlineCount: agg.onlineCount,
+        onlineTotal: agg.onlineTotal,
+        summaryRows: summaryRows.map((r) => ({
+          ...r,
+          weight: r.weight ?? undefined,
+          key: `${r.id}|${r.unit}|${r.rate}`,
+        })),
+      });
+    }
+
     const rawBills = await db.query<Bill>(
       "select " +
         cols +
         " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no asc",
-      [from + "T00:00:00+05:30", to + "T00:00:00+05:30"],
+      [startTs, endTs],
     );
     const bills = idSet.size
       ? rawBills
@@ -583,8 +729,42 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           })
           .filter((b): b is Bill => Boolean(b))
       : rawBills;
-    if (format) await exportSales(bills, res, format, report);
-    else res.json(bills);
+    if (format) {
+      await exportSales(bills, res, format, report);
+      return;
+    }
+    if (summary) {
+      const pageLimit = limitParam ?? 50;
+      const pageOffset = offsetParam ?? 0;
+      const totalCash = bills.reduce((s, b) => s + b.cash, 0);
+      const totalOnline = bills.reduce((s, b) => s + b.online, 0);
+      const totalAmount = bills.reduce((s, b) => s + b.total, 0);
+      const allItems = bills.flatMap((b) => b.items);
+      const totalBags =
+        allItems.filter((i) => i.unit === "bag").reduce((s, i) => s + i.qty, 0) /
+        1000;
+      const totalKg =
+        allItems.filter((i) => i.unit === "kg").reduce((s, i) => s + i.qty, 0) /
+        1000;
+      const onlineBills = bills.filter((b) => b.online > 0);
+      const filteredRows = report === "online" ? onlineBills : bills;
+      return res.json({
+        rows:
+          report === "summary"
+            ? []
+            : filteredRows.slice(pageOffset, pageOffset + pageLimit),
+        totalCount: filteredRows.length,
+        totalCash,
+        totalOnline,
+        totalAmount,
+        totalBags,
+        totalKg,
+        onlineCount: onlineBills.length,
+        onlineTotal: onlineBills.reduce((s, b) => s + b.online, 0),
+        summaryRows: summarizeProducts(bills),
+      });
+    }
+    res.json(bills);
   });
   api.use((_, res) => res.status(404).json({ error: "MISSING" }));
   app.use(express.static("dist"));

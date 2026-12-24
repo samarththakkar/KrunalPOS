@@ -27,6 +27,22 @@ CREATE TABLE IF NOT EXISTS bills(
  check(total=cash+online and total>0 and cash>=0 and online>=0));
 CREATE INDEX IF NOT EXISTS bill_date ON bills(date);
 CREATE INDEX IF NOT EXISTS bill_staff ON bills(uid,no);
+CREATE TABLE IF NOT EXISTS bill_edits(
+ id serial primary key,
+ bill_no integer not null references bills(no),
+ edited_by text not null,
+ edited_at timestamptz not null default now(),
+ old_total bigint not null,
+ new_total bigint not null,
+ old_items jsonb not null,
+ new_items jsonb not null,
+ old_cash bigint not null default 0,
+ new_cash bigint not null default 0,
+ old_online bigint not null default 0,
+ new_online bigint not null default 0,
+ old_name text not null default '',
+ new_name text not null default '');
+CREATE INDEX IF NOT EXISTS bill_edits_no ON bill_edits(bill_no, edited_at desc);
 `;
 export async function connect(
   url = process.env.DATABASE_URL,

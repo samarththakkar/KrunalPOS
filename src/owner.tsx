@@ -35,6 +35,7 @@ import {
   type Product,
   type User,
   type Bill,
+  type SalesPage,
   stamp,
   day,
   money,
@@ -87,7 +88,16 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     );
     pg(0);
   }
-  const { data, wait, reload } = useData<Bill[]>(url);
+  const pageSize = 50;
+  const pageUrl = dashboard
+    ? url
+    : `${url}&summary=1&report=${reportType}&limit=${pageSize}&offset=${page * pageSize}`;
+  const { data: rawData, wait, reload } = useData<Bill[] | SalesPage>(pageUrl);
+  const paged =
+    !dashboard && rawData && !Array.isArray(rawData)
+      ? (rawData as SalesPage)
+      : undefined;
+  const data = paged ? paged.rows : (rawData as Bill[] | undefined);
   useEffect(() => {
     if (dashboard) return;
     const el = billsScrollRef.current;
@@ -136,14 +146,19 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     };
   }, [dashboard, !!data]);
   const rows = dashboard ? [...(data || [])].reverse() : data || [];
-  const cash = rows.reduce((a, b) => a + b.cash, 0),
-    online = rows.reduce((a, b) => a + b.online, 0),
-    total = cash + online;
-  const summaryRows = summarizeProducts(rows);
-  const onlineRows = rows
-    .filter((b) => b.online > 0)
-    .sort((a, b) => a.no - b.no);
-  const onlineTotal = onlineRows.reduce((a, b) => a + b.online, 0);
+  const cash = paged ? paged.totalCash : rows.reduce((a, b) => a + b.cash, 0),
+    online = paged ? paged.totalOnline : rows.reduce((a, b) => a + b.online, 0),
+    total = paged ? paged.totalAmount : cash + online;
+  const summaryRows = paged ? paged.summaryRows : summarizeProducts(rows);
+  const onlineRows = paged
+    ? reportType === "online"
+      ? paged.rows
+      : []
+    : rows.filter((b) => b.online > 0).sort((a, b) => a.no - b.no);
+  const onlineTotal = paged
+    ? paged.onlineTotal
+    : onlineRows.reduce((a, b) => a + b.online, 0);
+  const totalCount = paged ? paged.totalCount : rows.length;
   const items = rows.flatMap((b) => b.items.map((i) => ({ ...i, b })));
   const overrides = items.filter((i) => i.rate !== i.standard);
   const unit = (s: string) =>
@@ -670,8 +685,8 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                   {reportType === "summary"
                     ? `${t("Product summary", "વસ્તુ સારાંશ")} (${summaryRows.length})`
                     : reportType === "online"
-                      ? `${t("Online payments", "ઓનલાઇન ચુકવણી")} (${onlineRows.length})`
-                      : `${t("Bills", "બિલ")} (${rows.length})`}
+                      ? `${t("Online payments", "ઓનલાઇન ચુકવણી")} (${paged ? paged.onlineCount : onlineRows.length})`
+                      : `${t("Bills", "બિલ")} (${totalCount})`}
                 </h2>
                 <b>
                   {money(
@@ -754,10 +769,11 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                   </Blank>
                 )
               ) : groups[dashboard ? tab : 0].length ? (
-                groups[dashboard ? tab : 0].slice(
-                  page * 15,
-                  page * 15 + (dashboard ? 5 : 15),
-                )
+                dashboard
+                  ? groups[tab].slice(0, 5)
+                  : paged
+                    ? groups[0]
+                    : groups[0].slice(page * 15, page * 15 + 15)
               ) : (
                 <Blank>
                   <ReceiptText size={30} />
@@ -765,9 +781,9 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 </Blank>
               )}
             </div>
-            {!dashboard && reportType === "bills" && (
+            {!dashboard && reportType !== "summary" && (
               <Pager
-                n={Math.ceil(groups[0].length / 15)}
+                n={Math.ceil(totalCount / pageSize)}
                 page={page}
                 set={pg}
               />

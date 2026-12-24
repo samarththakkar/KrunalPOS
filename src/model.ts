@@ -81,6 +81,34 @@ export type ProductSummaryRow = {
   total: number;
   bills: number;
 };
+export type BillEdit = {
+  id: number;
+  billNo: number;
+  editedBy: string;
+  editedAt: string;
+  oldTotal: number;
+  newTotal: number;
+  oldItems: Item[];
+  newItems: Item[];
+  oldCash: number;
+  newCash: number;
+  oldOnline: number;
+  newOnline: number;
+  oldName: string;
+  newName: string;
+};
+export type SalesPage = {
+  rows: Bill[];
+  totalCount: number;
+  totalCash: number;
+  totalOnline: number;
+  totalAmount: number;
+  totalBags: number;
+  totalKg: number;
+  summaryRows: ProductSummaryRow[];
+  onlineCount: number;
+  onlineTotal: number;
+};
 export function summarizeProducts(bills: Bill[]): ProductSummaryRow[] {
   const map = new Map<string, ProductSummaryRow & { billSet: Set<number> }>();
   for (const b of bills) {
