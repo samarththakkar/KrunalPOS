@@ -162,6 +162,7 @@ function App() {
               <Field
                 title={t("Owner name", "માલિકનું નામ")}
                 name="name"
+                placeholder={t("Enter owner name", "માલિકનું નામ લખો")}
                 required
               />
             )}
@@ -173,7 +174,7 @@ function App() {
               required
               pattern="(\+?91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}"
               autoComplete="tel"
-              placeholder="9876543210"
+              placeholder={t("10-digit mobile number", "10 અંકનો મોબાઇલ નંબર")}
             />
             <Field
               title={t("Password", "પાસવર્ડ")}

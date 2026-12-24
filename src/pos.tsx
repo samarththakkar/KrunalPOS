@@ -594,7 +594,7 @@ export function POS({ visible }: { visible: boolean }) {
             {mode === 0 && (
               <div className="stack">
                 <Field
-                  title={t("Cash given (₹) — optional", "ગ્રાહકે આપેલી રોકડ (₹)")}
+                  title={t("Cash given (₹)", "ગ્રાહકે આપેલી રોકડ (₹)")}
                   inputMode="decimal"
                   placeholder={String(total / 100)}
                   value={cashGiven}
@@ -627,19 +627,45 @@ export function POS({ visible }: { visible: boolean }) {
               </div>
             )}
             {mode === 2 && (
-              <div className="grid2">
-                <Field
-                  title={t("Cash received (₹)", "રોકડ રકમ (₹)")}
-                  inputMode="decimal"
-                  value={cash}
-                  onChange={(e) => setCashSplit(e.target.value)}
-                />
-                <Field
-                  title={t("Online amount (₹)", "ઓનલાઇન રકમ (₹)")}
-                  inputMode="decimal"
-                  value={online}
-                  onChange={(e) => setOnlineSplit(e.target.value)}
-                />
+              <div className="stack">
+                <div className="mixed-grid">
+                  <Field
+                    title={t("Cash (₹)", "રોકડ (₹)")}
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={cash}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setCashSplit(e.target.value)}
+                  />
+                  <Field
+                    title={t("Online (₹)", "ઓનલાઇન (₹)")}
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={online}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setOnlineSplit(e.target.value)}
+                  />
+                </div>
+                <div
+                  className={
+                    paid
+                      ? "split-summary ok"
+                      : cash.trim() || online.trim()
+                        ? "split-summary bad"
+                        : "split-summary"
+                  }
+                >
+                  <span>
+                    {t("Bill total", "બિલની કુલ રકમ")}: <b>{money(total)}</b>
+                  </span>
+                  <b>
+                    {paid
+                      ? `${money(tender)} + ${money(onlineAmt)}`
+                      : Number.isFinite(tender) && Number.isFinite(onlineAmt) && (cash.trim() || online.trim())
+                        ? t("Check split", "રકમ તપાસો")
+                        : t("Enter either amount", "એક રકમ લખો")}
+                  </b>
+                </div>
               </div>
             )}
             {mode !== 0 && (
@@ -658,6 +684,7 @@ export function POS({ visible }: { visible: boolean }) {
                     id="online-payer-name"
                     inputRef={nameInput}
                     maxLength={90}
+                    placeholder={t("Type name in English", "અંગ્રેજીમાં નામ લખો")}
                     value={name}
                     onValue={(next) => {
                       payer(next);

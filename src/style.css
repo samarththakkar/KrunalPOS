@@ -1571,6 +1571,46 @@ button.danger-outline {
 .quick-card.in-cart > b {
   padding-right: 30px;
 }
+input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+  opacity: 1;
+}
+.grid2 {
+  align-items: end;
+}
+.mixed-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.mixed-grid input {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.split-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f3f6fc;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+.split-summary.ok {
+  background: #effaf3;
+  border-color: #bde5cb;
+  color: #14532d;
+}
+.split-summary.bad {
+  background: #fff5f5;
+  border-color: #f1c4c4;
+  color: #991b1b;
+}
 .gu-suggestions {
   display: flex;
   gap: 6px;

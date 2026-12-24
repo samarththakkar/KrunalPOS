@@ -1068,7 +1068,7 @@ export function Products() {
       <div className="panel stack products-card">
         <div className="row wrap">
           <SearchBox
-            placeholder={t("Product name or code", "નામ કે કોડ")}
+            placeholder={t("Search product or code", "નામ અથવા કોડ શોધો")}
             value={q}
             onChange={(v) => {
               query(v);
@@ -1182,7 +1182,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             inputMode="decimal"
             maxLength={12}
             required
-            placeholder="50"
+            placeholder={t("e.g. 50", "દા.ત. 50")}
             defaultValue={p ? String(p.weight / 1000) : "50"}
           />
           <div className="span2 field">
@@ -1195,7 +1195,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
               maxLength={80}
               required
               autoFocus={!p}
-              placeholder={t("e.g. Amul Dan", "દા.ત. Amul Dan")}
+              placeholder={t("Type in English (e.g. Amul Dan)", "અંગ્રેજીમાં લખો (દા.ત. Amul Dan)")}
               value={guName}
               onValue={setGuName}
             />
@@ -1212,17 +1212,15 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             inputMode="decimal"
             maxLength={80}
             required
+            placeholder={t("e.g. 1800", "દા.ત. 1800")}
             defaultValue={p ? String(p.bag / 100) : ""}
           />
           <Field
-            title={t(
-              "Loose kg rate ₹ (optional)",
-              "છૂટક કિલો ભાવ ₹ (વૈકલ્પિક)",
-            )}
+            title={t("Loose kg rate ₹", "છૂટક કિલો ભાવ ₹")}
             name="kg"
             inputMode="decimal"
             maxLength={80}
-            placeholder={t("Leave empty if bag only", "ફક્ત થેલી હોય તો ખાલી રાખો")}
+            placeholder={t("Optional (bag only)", "વૈકલ્પિક (ફક્ત થેલી)")}
             defaultValue={p && p.kg > 0 ? String(p.kg / 100) : ""}
           />
         </div>
@@ -1281,6 +1279,7 @@ export function Team() {
         <Field
           name="name"
           title={t("Display name", "નામ")}
+          placeholder={t("Enter full name", "પૂરું નામ લખો")}
           defaultValue={p?.name}
           required
         />
@@ -1292,7 +1291,7 @@ export function Team() {
           defaultValue={p?.mobile}
           required
           pattern="(\+?91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}"
-          placeholder="9876543210"
+          placeholder={t("10-digit mobile number", "10 અંકનો મોબાઇલ નંબર")}
         />
         <label>
           {t("Role", "ભૂમિકા")}
