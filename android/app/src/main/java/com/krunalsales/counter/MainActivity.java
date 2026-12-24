@@ -16,7 +16,7 @@ public class MainActivity extends BridgeActivity {
         if (bridge != null && bridge.getWebView() != null) {
             bridge.getWebView().getSettings().setTextZoom(100);
         }
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.WHITE);
         getWindow().setNavigationBarColor(Color.WHITE);
         WindowInsetsControllerCompat controller =
@@ -27,12 +27,15 @@ public class MainActivity extends BridgeActivity {
         }
         View root = findViewById(android.R.id.content);
         if (root != null) {
+            root.setBackgroundColor(Color.WHITE);
             ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
                 Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.ime()
                 );
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                return insets;
+                return WindowInsetsCompat.CONSUMED;
             });
         }
     }

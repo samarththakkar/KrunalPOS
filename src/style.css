@@ -857,15 +857,16 @@ button.flat.list {
   .bar .brand {
     flex: 1;
   }
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: white;
-  border-bottom: 1px solid var(--border);
-  padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
-  gap: 7px;
-}
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex: none;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+    gap: 7px;
+  }
   .content {
     padding-bottom: 28px;
   }
