@@ -53,10 +53,10 @@ function readTextSize(): TextSize {
   return v && TEXT_SIZES.includes(v) ? v : "md";
 }
 const TEXT_SCALE_MAP: Record<TextSize, string> = {
-  sm: "0.85",
+  sm: "0.88",
   md: "1",
-  lg: "1.18",
-  xl: "1.35",
+  lg: "1.12",
+  xl: "1.24",
 };
 function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;
@@ -85,10 +85,10 @@ function SettingsPage({
   checkingUpdate: boolean;
 }) {
   const options: { key: TextSize; label: string; pct: string }[] = [
-    { key: "sm", label: t("Small", "નાના"), pct: "85%" },
+    { key: "sm", label: t("Small", "નાના"), pct: "88%" },
     { key: "md", label: t("Normal", "સામાન્ય"), pct: "100%" },
-    { key: "lg", label: t("Large", "મોટા"), pct: "118%" },
-    { key: "xl", label: t("Extra Large", "ખૂબ મોટા"), pct: "135%" },
+    { key: "lg", label: t("Large", "મોટા"), pct: "112%" },
+    { key: "xl", label: t("Extra Large", "ખૂબ મોટા"), pct: "124%" },
   ];
   return (
     <div className="stack">
@@ -100,15 +100,15 @@ function SettingsPage({
       </header>
       <div className="panel stack">
         <div>
-          <h2>{t("Product text size", "વસ્તુના અક્ષરનું કદ")}</h2>
+          <h2>{t("Text size", "અક્ષરનું કદ")}</h2>
           <small>
             {t(
-              "Adjust product and bill text size without affecting layout or buttons.",
-              "લેઆઉટ કે બટન બદલાયા વગર વસ્તુ અને બિલના અક્ષરનું કદ બદલો.",
+              "Changes text size across the entire app.",
+              "આખી એપના અક્ષરનું કદ બદલો.",
             )}
           </small>
         </div>
-        <div className="tabs size-tabs" role="radiogroup" aria-label={t("Product text size", "વસ્તુના અક્ષરનું કદ")}>
+        <div className="tabs size-tabs" role="radiogroup" aria-label={t("Text size", "અક્ષરનું કદ")}>
           {options.map((o) => (
             <button
               type="button"
@@ -122,26 +122,6 @@ function SettingsPage({
               <small style={{ color: "inherit", opacity: 0.78 }}>{o.pct}</small>
             </button>
           ))}
-        </div>
-        <div
-          className="size-preview"
-          style={{ ["--text-scale" as string]: TEXT_SCALE_MAP[textSize] }}
-        >
-          <div className="eyebrow">{t("Live preview", "પૂર્વાવલોકન")}</div>
-          <div className="quick-card preview-card">
-            <b>વિનાયક કપાસ ખોળ</b>
-            <small>001 · 50 {t("kg", "કિલો")}</small>
-            <div className="row between quick-price">
-              <span>₹2,250</span>
-            </div>
-          </div>
-          <div className="list row" style={{ paddingBottom: 0 }}>
-            <div className="grow">
-              <b>ઉજ્જવલ ભૂન્સુ · 49 {t("kg", "કિલો")}</b>
-              <small className="item-summary">2 {t("bags", "થેલી")} × ₹1,600</small>
-            </div>
-            <b>₹3,200</b>
-          </div>
         </div>
         {textSize !== "md" && (
           <button type="button" onClick={() => setTextSize("md")}>

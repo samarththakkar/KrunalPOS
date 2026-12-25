@@ -1621,16 +1621,70 @@ input::placeholder {
   color: #991b1b;
 }
 :root[data-text-size="sm"] {
-  --text-scale: 0.85;
+  --text-scale: 0.88;
 }
 :root[data-text-size="md"] {
   --text-scale: 1;
 }
 :root[data-text-size="lg"] {
-  --text-scale: 1.18;
+  --text-scale: 1.12;
 }
 :root[data-text-size="xl"] {
-  --text-scale: 1.35;
+  --text-scale: 1.24;
+}
+body {
+  font-size: calc(15px * var(--text-scale));
+}
+h1 {
+  font-size: calc(clamp(22px, 3vw, 30px) * var(--text-scale));
+}
+h2 {
+  font-size: calc(19px * var(--text-scale));
+}
+h3 {
+  font-size: calc(15px * var(--text-scale));
+}
+p,
+label,
+.field {
+  font-size: calc(14.5px * var(--text-scale));
+}
+small {
+  font-size: calc(12.5px * var(--text-scale));
+}
+button {
+  font-size: calc(14px * var(--text-scale));
+}
+button.small {
+  font-size: calc(13px * var(--text-scale));
+}
+input,
+select {
+  font-size: calc(16px * var(--text-scale));
+}
+.eyebrow {
+  font-size: calc(12px * var(--text-scale));
+}
+.brand {
+  font-size: calc(16px * var(--text-scale));
+}
+.pill {
+  font-size: calc(12.5px * var(--text-scale));
+}
+@media (max-width: 720px) {
+  .heading h1 {
+    font-size: calc(clamp(20px, 5vw, 26px) * var(--text-scale));
+  }
+  .stats small {
+    font-size: calc(11px * var(--text-scale));
+  }
+  .stats b {
+    font-size: calc(18px * var(--text-scale));
+  }
+  aside button,
+  aside button:lang(gu) {
+    font-size: calc(11px * var(--text-scale));
+  }
 }
 a.button {
   display: inline-flex;
