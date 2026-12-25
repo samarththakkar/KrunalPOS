@@ -179,8 +179,7 @@ function SettingsPage({
             <a
               className="button primary small"
               href={update.apkUrl}
-              target="_blank"
-              rel="noreferrer"
+              download="KrunalPOS.apk"
             >
               <Download size={15} />
               {t("Download & Update", "અપડેટ ડાઉનલોડ કરો")}
@@ -729,8 +728,7 @@ function Shop({
                 <a
                   className="button primary small"
                   href={update.apkUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                  download="KrunalPOS.apk"
                 >
                   <Download size={14} />
                   {t("Update", "અપડેટ")}

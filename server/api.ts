@@ -777,6 +777,12 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           Vary: "Origin",
         });
       }
+    } else if (req.path === "/KrunalPOS.apk") {
+      res.set({
+        "Content-Type": "application/vnd.android.package-archive",
+        "Content-Disposition": 'attachment; filename="KrunalPOS.apk"',
+        "Cache-Control": "no-store",
+      });
     }
     next();
   });
