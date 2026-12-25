@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "apkUrl": "https://krunalpos-1.onrender.com/KrunalPOS.apk",
-  "notes": "Product text size setting, offline billing queue, audit trail, and faster SQL reports."
+  "notes": "Global text size setting, removed live preview box, stay logged in, and UI polish."
 }
