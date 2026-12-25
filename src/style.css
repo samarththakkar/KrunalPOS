@@ -1621,16 +1621,21 @@ input::placeholder {
   color: #991b1b;
 }
 :root[data-text-size="sm"] {
-  --text-scale: 0.9;
+  --text-scale: 0.85;
 }
 :root[data-text-size="md"] {
   --text-scale: 1;
 }
 :root[data-text-size="lg"] {
-  --text-scale: 1.12;
+  --text-scale: 1.18;
 }
 :root[data-text-size="xl"] {
-  --text-scale: 1.24;
+  --text-scale: 1.35;
+}
+.size-preview b,
+.size-preview small,
+.size-preview span {
+  transition: font-size 0.15s ease;
 }
 .quick-card b {
   font-size: calc(15px * var(--text-scale));

@@ -42,8 +42,15 @@ function readTextSize(): TextSize {
   const v = localStorage.getItem("textSize") as TextSize | null;
   return v && TEXT_SIZES.includes(v) ? v : "md";
 }
+const TEXT_SCALE_MAP: Record<TextSize, string> = {
+  sm: "0.85",
+  md: "1",
+  lg: "1.18",
+  xl: "1.35",
+};
 function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;
+  document.documentElement.style.setProperty("--text-scale", TEXT_SCALE_MAP[size]);
   localStorage.setItem("textSize", size);
 }
 function SettingsPage({
@@ -62,10 +69,10 @@ function SettingsPage({
   setTextSize: (s: TextSize) => void;
 }) {
   const options: { key: TextSize; label: string; pct: string }[] = [
-    { key: "sm", label: t("Small", "નાના"), pct: "90%" },
+    { key: "sm", label: t("Small", "નાના"), pct: "85%" },
     { key: "md", label: t("Normal", "સામાન્ય"), pct: "100%" },
-    { key: "lg", label: t("Large", "મોટા"), pct: "112%" },
-    { key: "xl", label: t("Extra Large", "ખૂબ મોટા"), pct: "124%" },
+    { key: "lg", label: t("Large", "મોટા"), pct: "118%" },
+    { key: "xl", label: t("Extra Large", "ખૂબ મોટા"), pct: "135%" },
   ];
   return (
     <div className="stack">
@@ -100,7 +107,10 @@ function SettingsPage({
             </button>
           ))}
         </div>
-        <div className="size-preview">
+        <div
+          className="size-preview"
+          style={{ ["--text-scale" as string]: TEXT_SCALE_MAP[textSize] }}
+        >
           <div className="eyebrow">{t("Live preview", "પૂર્વાવલોકન")}</div>
           <div className="quick-card preview-card">
             <b>વિનાયક કપાસ ખોળ</b>
