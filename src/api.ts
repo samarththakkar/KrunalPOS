@@ -1,4 +1,36 @@
 import { Capacitor } from "@capacitor/core";
+export const APP_VERSION = "1.0.0";
+export type UpdateInfo = {
+  version: string;
+  apkUrl: string;
+  notes?: string;
+};
+export function isNewerVersion(remote: string, current: string) {
+  const a = remote.split(".").map((n) => Number(n) || 0);
+  const b = current.split(".").map((n) => Number(n) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
+export async function checkAppUpdate(): Promise<UpdateInfo | null> {
+  try {
+    const r = await fetch((origin || "") + "/version.json?t=" + Date.now(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+    const data = (await r.json()) as UpdateInfo;
+    if (data?.version && data?.apkUrl && isNewerVersion(data.version, APP_VERSION))
+      return data;
+    return null;
+  } catch {
+    return null;
+  }
+}
 export const native = Capacitor.isNativePlatform();
 export const origin = native
   ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")

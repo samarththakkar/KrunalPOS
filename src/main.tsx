@@ -16,8 +16,18 @@ import {
   X,
   Menu,
   Settings,
+  Download,
 } from "lucide-react";
-import { api, origin, session, errorText } from "./api";
+import {
+  api,
+  origin,
+  native,
+  APP_VERSION,
+  checkAppUpdate,
+  type UpdateInfo,
+  session,
+  errorText,
+} from "./api";
 import { Context, Field, type Screen, type ToastKind } from "./ui";
 import { type User, type Product, type Bill } from "./model";
 import { Owner, Products, Team } from "./owner";
@@ -60,6 +70,9 @@ function SettingsPage({
   owner,
   textSize,
   setTextSize,
+  update,
+  onCheckUpdate,
+  checkingUpdate,
 }: {
   t: (a: string, b: string) => string;
   gu: boolean;
@@ -67,6 +80,9 @@ function SettingsPage({
   owner: boolean;
   textSize: TextSize;
   setTextSize: (s: TextSize) => void;
+  update: UpdateInfo | null;
+  onCheckUpdate: () => void;
+  checkingUpdate: boolean;
 }) {
   const options: { key: TextSize; label: string; pct: string }[] = [
     { key: "sm", label: t("Small", "નાના"), pct: "85%" },
@@ -144,6 +160,54 @@ function SettingsPage({
           </button>
         </div>
       )}
+      <div className="panel stack">
+        <div className="row between">
+          <div>
+            <h3>{t("App updates", "એપ અપડેટ")}</h3>
+            <small>
+              {t("Current version", "હાલનું વર્ઝન")}: v{APP_VERSION}
+            </small>
+          </div>
+          {native ? (
+            <button
+              type="button"
+              className="small"
+              disabled={checkingUpdate}
+              onClick={onCheckUpdate}
+            >
+              <RotateCw size={15} />
+              {checkingUpdate
+                ? t("Checking…", "તપાસી રહ્યા છીએ…")
+                : t("Check updates", "અપડેટ તપાસો")}
+            </button>
+          ) : (
+            <a className="button small" href="/KrunalPOS.apk" download>
+              <Download size={15} />
+              {t("Download APK", "APK ડાઉનલોડ")}
+            </a>
+          )}
+        </div>
+        {update && (
+          <div className="info row between wrap" style={{ margin: 0 }}>
+            <div>
+              <b>
+                {t("Update available", "નવું અપડેટ ઉપલબ્ધ છે")}: v
+                {update.version}
+              </b>
+              {update.notes && <small style={{ color: "inherit" }}>{update.notes}</small>}
+            </div>
+            <a
+              className="button primary small"
+              href={update.apkUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Download size={15} />
+              {t("Download & Update", "અપડેટ ડાઉનલોડ કરો")}
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -154,10 +218,18 @@ function App() {
     [err, error] = useState(""),
     [working, busy] = useState(false),
     [gu, lang] = useState(localStorage.language === "gu"),
-    [textSize, setTextSizeState] = useState<TextSize>(readTextSize);
+    [textSize, setTextSizeState] = useState<TextSize>(readTextSize),
+    [update, setUpdate] = useState<UpdateInfo | null>(null),
+    [checkingUpdate, setCheckingUpdate] = useState(false);
   useEffect(() => {
     applyTextSize(textSize);
   }, [textSize]);
+  useEffect(() => {
+    if (!native) return;
+    checkAppUpdate().then((info) => {
+      if (info) setUpdate(info);
+    });
+  }, []);
   const setTextSize = (s: TextSize) => {
     setTextSizeState(s);
     applyTextSize(s);
@@ -234,6 +306,10 @@ function App() {
         toggle={toggle}
         textSize={textSize}
         setTextSize={setTextSize}
+        update={update}
+        setUpdate={setUpdate}
+        checkingUpdate={checkingUpdate}
+        setCheckingUpdate={setCheckingUpdate}
         leave={() => {
           session("");
           set(undefined);
@@ -339,6 +415,16 @@ function App() {
                 ) : null}
               </div>
             )}
+            {!native && (
+              <a
+                className="button full"
+                href="/KrunalPOS.apk"
+                download
+              >
+                <Download size={16} />
+                {t("Download Android App (APK)", "એન્ડ્રોઇડ એપ ડાઉનલોડ (APK)")}
+              </a>
+            )}
           </form>
         )}
       </div>
@@ -351,6 +437,10 @@ function Shop({
   toggle,
   textSize,
   setTextSize,
+  update,
+  setUpdate,
+  checkingUpdate,
+  setCheckingUpdate,
   leave,
 }: {
   user: User;
@@ -358,6 +448,10 @@ function Shop({
   toggle: () => void;
   textSize: TextSize;
   setTextSize: (s: TextSize) => void;
+  update: UpdateInfo | null;
+  setUpdate: (u: UpdateInfo | null) => void;
+  checkingUpdate: boolean;
+  setCheckingUpdate: (v: boolean) => void;
   leave: () => void;
 }) {
   const owner = user.role === "owner",
@@ -646,6 +740,23 @@ function Shop({
                 </button>
               </div>
             )}
+            {update && screen !== "settings" && (
+              <div className="info row between wrap" role="status" style={{ margin: 0 }}>
+                <small style={{ color: "inherit", fontWeight: 600 }}>
+                  {t("Update available", "નવું અપડેટ ઉપલબ્ધ છે")}: v
+                  {update.version}
+                </small>
+                <a
+                  className="button primary small"
+                  href={update.apkUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Download size={14} />
+                  {t("Update", "અપડેટ")}
+                </a>
+              </div>
+            )}
             <div
               className={screen === "pos" ? "pos-host" : undefined}
               hidden={screen !== "pos"}
@@ -666,6 +777,19 @@ function Shop({
                 owner={owner}
                 textSize={textSize}
                 setTextSize={setTextSize}
+                update={update}
+                checkingUpdate={checkingUpdate}
+                onCheckUpdate={async () => {
+                  setCheckingUpdate(true);
+                  const info = await checkAppUpdate();
+                  setCheckingUpdate(false);
+                  setUpdate(info);
+                  if (!info)
+                    notice(
+                      t("You are on the latest version.", "તમારી એપ અપડેટ છે."),
+                      "success",
+                    );
+                }}
               />
             )}
             {screen === "receipt" && bill && (

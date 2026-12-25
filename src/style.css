@@ -1632,6 +1632,31 @@ input::placeholder {
 :root[data-text-size="xl"] {
   --text-scale: 1.35;
 }
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 620;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  background: white;
+  color: inherit;
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 10px 14px;
+}
+a.button.small {
+  min-height: 37px;
+  padding: 6px 11px;
+  font-size: 13px;
+}
+a.button.primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: white;
+}
 .size-preview b,
 .size-preview small,
 .size-preview span {
