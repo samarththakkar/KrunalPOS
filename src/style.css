@@ -37,6 +37,7 @@ body {
   }
 }
 :root {
+  --text-scale: 1;
   --navy: #14284b;
   --ink: #152747;
   --muted: #586885;
@@ -1618,6 +1619,72 @@ input::placeholder {
   background: #fff5f5;
   border-color: #f1c4c4;
   color: #991b1b;
+}
+:root[data-text-size="sm"] {
+  --text-scale: 0.9;
+}
+:root[data-text-size="md"] {
+  --text-scale: 1;
+}
+:root[data-text-size="lg"] {
+  --text-scale: 1.12;
+}
+:root[data-text-size="xl"] {
+  --text-scale: 1.24;
+}
+.quick-card b {
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.35;
+  color: var(--ink);
+  word-break: break-word;
+}
+.quick-card small {
+  font-size: calc(12.5px * var(--text-scale));
+}
+.quick-price {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #e6ecf5;
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 700;
+  color: var(--navy);
+}
+.list b,
+.entry b,
+.rategrid > b {
+  font-size: calc(15px * var(--text-scale));
+}
+.list small,
+.entry small,
+.item-summary {
+  font-size: calc(13px * var(--text-scale));
+}
+.size-tabs button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px;
+  min-height: 52px;
+  line-height: 1.2;
+}
+.size-preview {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.preview-card {
+  width: 100%;
+  max-width: 240px;
+  pointer-events: none;
+}
+@media print {
+  :root {
+    --text-scale: 1 !important;
+  }
 }
 .gu-suggestions {
   display: flex;

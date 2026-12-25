@@ -13,7 +13,7 @@ import { api, type Translate, errorText } from "./api";
 import { transliterate } from "./names";
 import type { Bill, Product, User } from "./model";
 export type Screen =
-  "home" | "pos" | "recent" | "products" | "reports" | "team" | "printer" | "receipt";
+  "home" | "pos" | "recent" | "products" | "reports" | "team" | "printer" | "settings" | "receipt";
 export type ToastKind = "success" | "error" | "info";
 export const Context = createContext<{
   t: Translate;

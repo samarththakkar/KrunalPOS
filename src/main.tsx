@@ -15,6 +15,7 @@ import {
   RotateCw,
   X,
   Menu,
+  Settings,
 } from "lucide-react";
 import { api, origin, session, errorText } from "./api";
 import { Context, Field, type Screen, type ToastKind } from "./ui";
@@ -35,13 +36,122 @@ function Brand({ gu }: { gu: boolean }) {
     </div>
   );
 }
+type TextSize = "sm" | "md" | "lg" | "xl";
+const TEXT_SIZES: readonly TextSize[] = ["sm", "md", "lg", "xl"];
+function readTextSize(): TextSize {
+  const v = localStorage.getItem("textSize") as TextSize | null;
+  return v && TEXT_SIZES.includes(v) ? v : "md";
+}
+function applyTextSize(size: TextSize) {
+  document.documentElement.dataset.textSize = size;
+  localStorage.setItem("textSize", size);
+}
+function SettingsPage({
+  t,
+  gu,
+  toggle,
+  owner,
+  textSize,
+  setTextSize,
+}: {
+  t: (a: string, b: string) => string;
+  gu: boolean;
+  toggle: () => void;
+  owner: boolean;
+  textSize: TextSize;
+  setTextSize: (s: TextSize) => void;
+}) {
+  const options: { key: TextSize; label: string; pct: string }[] = [
+    { key: "sm", label: t("Small", "નાના"), pct: "90%" },
+    { key: "md", label: t("Normal", "સામાન્ય"), pct: "100%" },
+    { key: "lg", label: t("Large", "મોટા"), pct: "112%" },
+    { key: "xl", label: t("Extra Large", "ખૂબ મોટા"), pct: "124%" },
+  ];
+  return (
+    <div className="stack">
+      <header className="heading">
+        <div className="grow">
+          <div className="eyebrow">{t("Preferences", "પસંદગીઓ")}</div>
+          <h1>{t("Settings", "સેટિંગ")}</h1>
+        </div>
+      </header>
+      <div className="panel stack">
+        <div>
+          <h2>{t("Product text size", "વસ્તુના અક્ષરનું કદ")}</h2>
+          <small>
+            {t(
+              "Adjust product and bill text size without affecting layout or buttons.",
+              "લેઆઉટ કે બટન બદલાયા વગર વસ્તુ અને બિલના અક્ષરનું કદ બદલો.",
+            )}
+          </small>
+        </div>
+        <div className="tabs size-tabs" role="radiogroup" aria-label={t("Product text size", "વસ્તુના અક્ષરનું કદ")}>
+          {options.map((o) => (
+            <button
+              type="button"
+              key={o.key}
+              role="radio"
+              aria-checked={textSize === o.key}
+              aria-pressed={textSize === o.key}
+              onClick={() => setTextSize(o.key)}
+            >
+              <span>{o.label}</span>
+              <small style={{ color: "inherit", opacity: 0.78 }}>{o.pct}</small>
+            </button>
+          ))}
+        </div>
+        <div className="size-preview">
+          <div className="eyebrow">{t("Live preview", "પૂર્વાવલોકન")}</div>
+          <div className="quick-card preview-card">
+            <b>વિનાયક કપાસ ખોળ</b>
+            <small>001 · 50 {t("kg", "કિલો")}</small>
+            <div className="row between quick-price">
+              <span>₹2,250</span>
+            </div>
+          </div>
+          <div className="list row" style={{ paddingBottom: 0 }}>
+            <div className="grow">
+              <b>ઉજ્જવલ ભૂન્સુ · 49 {t("kg", "કિલો")}</b>
+              <small className="item-summary">2 {t("bags", "થેલી")} × ₹1,600</small>
+            </div>
+            <b>₹3,200</b>
+          </div>
+        </div>
+        {textSize !== "md" && (
+          <button type="button" onClick={() => setTextSize("md")}>
+            {t("Reset to Normal (100%)", "સામાન્ય (100%) કરો")}
+          </button>
+        )}
+      </div>
+      {owner && (
+        <div className="panel row between">
+          <div>
+            <h3>{t("App language", "એપની ભાષા")}</h3>
+            <small>{gu ? "ગુજરાતી" : "English"}</small>
+          </div>
+          <button type="button" className="small" onClick={toggle}>
+            {gu ? "English" : "ગુજરાતી"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 function App() {
   const [user, set] = useState<User>(),
     [ready, loaded] = useState(false),
     [setup, first] = useState(false),
     [err, error] = useState(""),
     [working, busy] = useState(false),
-    [gu, lang] = useState(localStorage.language === "gu");
+    [gu, lang] = useState(localStorage.language === "gu"),
+    [textSize, setTextSizeState] = useState<TextSize>(readTextSize);
+  useEffect(() => {
+    applyTextSize(textSize);
+  }, [textSize]);
+  const setTextSize = (s: TextSize) => {
+    setTextSizeState(s);
+    applyTextSize(s);
+  };
   async function init() {
     try {
       error("");
@@ -112,6 +222,8 @@ function App() {
         user={user}
         gu={user.role === "cashier" || gu}
         toggle={toggle}
+        textSize={textSize}
+        setTextSize={setTextSize}
         leave={() => {
           session("");
           set(undefined);
@@ -227,11 +339,15 @@ function Shop({
   user,
   gu,
   toggle,
+  textSize,
+  setTextSize,
   leave,
 }: {
   user: User;
   gu: boolean;
   toggle: () => void;
+  textSize: TextSize;
+  setTextSize: (s: TextSize) => void;
   leave: () => void;
 }) {
   const owner = user.role === "owner",
@@ -392,11 +508,13 @@ function Shop({
           ["reports", t("Reports", "અહેવાલ"), ReceiptText],
           ["team", t("Team", "સ્ટાફ"), Users],
           ["printer", t("Printer", "પ્રિન્ટર"), Printer],
+          ["settings", t("Settings", "સેટિંગ"), Settings],
         ]
       : [
           ["pos", "બિલિંગ", ShoppingBag],
           ["recent", "તાજેતરનાં બિલ", ReceiptText],
           ["printer", "પ્રિન્ટર", Printer],
+          ["settings", "સેટિંગ", Settings],
         ]
   ) as [Screen, string, typeof Users][];
   const mobileBottomNav = (
@@ -530,6 +648,16 @@ function Shop({
             {owner && screen === "products" && <Products />}
             {owner && screen === "team" && <Team />}
             {screen === "printer" && <PrinterPage />}
+            {screen === "settings" && (
+              <SettingsPage
+                t={t}
+                gu={gu}
+                toggle={toggle}
+                owner={owner}
+                textSize={textSize}
+                setTextSize={setTextSize}
+              />
+            )}
             {screen === "receipt" && bill && (
               <Receipt bill={bill} back={() => go(previous)} />
             )}
