@@ -32,6 +32,9 @@ export async function checkAppUpdate(): Promise<UpdateInfo | null> {
   }
 }
 export const native = Capacitor.isNativePlatform();
+export const isIOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const origin = native
   ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")
   : "";

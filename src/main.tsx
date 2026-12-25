@@ -22,6 +22,7 @@ import {
   api,
   origin,
   native,
+  isIOS,
   APP_VERSION,
   checkAppUpdate,
   type UpdateInfo,
@@ -160,12 +161,12 @@ function SettingsPage({
                 ? t("Checking…", "તપાસી રહ્યા છીએ…")
                 : t("Check updates", "અપડેટ તપાસો")}
             </button>
-          ) : (
+          ) : !isIOS ? (
             <a className="button small" href="/KrunalPOS.apk" download>
               <Download size={15} />
               {t("Download APK", "APK ડાઉનલોડ")}
             </a>
-          )}
+          ) : null}
         </div>
         {update && (
           <div className="info row between wrap" style={{ margin: 0 }}>
@@ -394,7 +395,7 @@ function App() {
                 ) : null}
               </div>
             )}
-            {!native && (
+            {!native && !isIOS && (
               <a
                 className="button full"
                 href="/KrunalPOS.apk"
