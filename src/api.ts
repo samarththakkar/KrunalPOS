@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.0.1";
 export type UpdateInfo = {
   version: string;
   apkUrl: string;
