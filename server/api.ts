@@ -767,6 +767,19 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     res.json(bills);
   });
   api.use((_, res) => res.status(404).json({ error: "MISSING" }));
+  app.use((req, res, next) => {
+    if (req.path === "/version.json") {
+      const origin = req.get("origin");
+      if (origin && ["capacitor://localhost", "https://localhost"].includes(origin)) {
+        res.set({
+          "Access-Control-Allow-Origin": origin,
+          "Cache-Control": "no-store",
+          Vary: "Origin",
+        });
+      }
+    }
+    next();
+  });
   app.use(express.static("dist"));
   const errors: ErrorRequestHandler = (e, _, res, _next) => {
     if (e instanceof Fail) res.status(e.status).json({ error: e.message });
