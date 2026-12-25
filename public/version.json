@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.0",
   "apkUrl": "https://krunalpos-1.onrender.com/KrunalPOS.apk",
-  "notes": "Global text size setting, removed live preview box, stay logged in, and UI polish."
+  "notes": "Current release."
 }
