@@ -35,9 +35,14 @@ export const native = Capacitor.isNativePlatform();
 export const origin = native
   ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")
   : "";
-let token = "";
+const TOKEN_KEY = "ksa-token";
+let token = native ? localStorage.getItem(TOKEN_KEY) || "" : "";
 export function session(value: string) {
   token = value;
+  if (native) {
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    else localStorage.removeItem(TOKEN_KEY);
+  }
 }
 export async function api<T = any>(
   path: string,
