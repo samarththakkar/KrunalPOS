@@ -97,9 +97,11 @@ export type BillEdit = {
   oldName: string;
   newName: string;
 };
+export type ReportType = "bills" | "summary" | "online" | "cash" | "loose";
 export type SalesPage = {
   rows: Bill[];
   totalCount: number;
+  totalBills: number;
   totalCash: number;
   totalOnline: number;
   totalAmount: number;
@@ -108,6 +110,10 @@ export type SalesPage = {
   summaryRows: ProductSummaryRow[];
   onlineCount: number;
   onlineTotal: number;
+  cashCount: number;
+  cashTotal: number;
+  looseCount: number;
+  looseTotal: number;
 };
 export function summarizeProducts(bills: Bill[]): ProductSummaryRow[] {
   const map = new Map<string, ProductSummaryRow & { billSet: Set<number> }>();

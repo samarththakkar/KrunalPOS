@@ -603,7 +603,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         to: z.iso.date(),
         format: z.enum(["xlsx", "csv"]).optional(),
         report: z
-          .enum(["bills", "summary", "online"])
+          .enum(["bills", "summary", "online", "cash", "loose"])
           .optional()
           .default("bills"),
         product: z.string().trim().max(2000).optional(),
@@ -627,10 +627,14 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     if (summary && !format && idSet.size === 0) {
       const pageLimit = limitParam ?? 50;
       const pageOffset = offsetParam ?? 0;
-      const onlyOnline = report === "online";
-      const whereClause = onlyOnline
-        ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and online > 0"
-        : "where date >= $1 and date < $2::timestamptz + interval '24 hours'";
+      const whereClause =
+        report === "online"
+          ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and online > 0"
+          : report === "cash"
+            ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and cash > 0"
+            : report === "loose"
+              ? `where date >= $1 and date < $2::timestamptz + interval '24 hours' and exists (select 1 from jsonb_array_elements(items) it where it->>'unit' = 'kg')`
+              : "where date >= $1 and date < $2::timestamptz + interval '24 hours'";
       const [agg] = await db.query<{
         totalCount: number;
         totalCash: number;
@@ -638,6 +642,8 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         totalAmount: number;
         onlineCount: number;
         onlineTotal: number;
+        cashCount: number;
+        cashTotal: number;
       }>(
         `select
           count(*)::int as "totalCount",
@@ -645,7 +651,9 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           coalesce(sum(online), 0)::float8 as "totalOnline",
           coalesce(sum(total), 0)::float8 as "totalAmount",
           count(*) filter (where online > 0)::int as "onlineCount",
-          coalesce(sum(online) filter (where online > 0), 0)::float8 as "onlineTotal"
+          coalesce(sum(online) filter (where online > 0), 0)::float8 as "onlineTotal",
+          count(*) filter (where cash > 0)::int as "cashCount",
+          coalesce(sum(cash) filter (where cash > 0), 0)::float8 as "cashTotal"
         from bills where date >= $1 and date < $2::timestamptz + interval '24 hours'`,
         [startTs, endTs],
       );
@@ -680,10 +688,15 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         summaryRows
           .filter((r) => r.unit === "bag")
           .reduce((s, r) => s + r.qty, 0) / 1000;
-      const totalKg =
-        summaryRows
-          .filter((r) => r.unit === "kg")
-          .reduce((s, r) => s + r.qty, 0) / 1000;
+      const looseSummary = summaryRows.filter((r) => r.unit === "kg");
+      const totalKg = looseSummary.reduce((s, r) => s + r.qty, 0) / 1000;
+      const looseTotal = looseSummary.reduce((s, r) => s + r.total, 0);
+      const [{ looseCount }] = await db.query<{ looseCount: number }>(
+        `select count(distinct b.no)::int as "looseCount"
+         from bills b, jsonb_array_elements(b.items) as it
+         where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours' and it->>'unit' = 'kg'`,
+        [startTs, endTs],
+      );
       const rows =
         report === "summary"
           ? []
@@ -691,9 +704,18 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
               `select ${cols} from bills ${whereClause} order by no asc limit $3 offset $4`,
               [startTs, endTs, pageLimit, pageOffset],
             );
+      const totalCount =
+        report === "online"
+          ? agg.onlineCount
+          : report === "cash"
+            ? agg.cashCount
+            : report === "loose"
+              ? looseCount
+              : agg.totalCount;
       return res.json({
         rows,
-        totalCount: onlyOnline ? agg.onlineCount : agg.totalCount,
+        totalCount,
+        totalBills: agg.totalCount,
         totalCash: agg.totalCash,
         totalOnline: agg.totalOnline,
         totalAmount: agg.totalAmount,
@@ -701,6 +723,10 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         totalKg,
         onlineCount: agg.onlineCount,
         onlineTotal: agg.onlineTotal,
+        cashCount: agg.cashCount,
+        cashTotal: agg.cashTotal,
+        looseCount,
+        looseTotal,
         summaryRows: summaryRows.map((r) => ({
           ...r,
           weight: r.weight ?? undefined,
@@ -743,17 +769,27 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       const totalBags =
         allItems.filter((i) => i.unit === "bag").reduce((s, i) => s + i.qty, 0) /
         1000;
-      const totalKg =
-        allItems.filter((i) => i.unit === "kg").reduce((s, i) => s + i.qty, 0) /
-        1000;
+      const looseItems = allItems.filter((i) => i.unit === "kg");
+      const totalKg = looseItems.reduce((s, i) => s + i.qty, 0) / 1000;
+      const looseTotal = looseItems.reduce((s, i) => s + i.amount, 0);
       const onlineBills = bills.filter((b) => b.online > 0);
-      const filteredRows = report === "online" ? onlineBills : bills;
+      const cashBills = bills.filter((b) => b.cash > 0);
+      const looseBills = bills.filter((b) => b.items.some((i) => i.unit === "kg"));
+      const filteredRows =
+        report === "online"
+          ? onlineBills
+          : report === "cash"
+            ? cashBills
+            : report === "loose"
+              ? looseBills
+              : bills;
       return res.json({
         rows:
           report === "summary"
             ? []
             : filteredRows.slice(pageOffset, pageOffset + pageLimit),
         totalCount: filteredRows.length,
+        totalBills: bills.length,
         totalCash,
         totalOnline,
         totalAmount,
@@ -761,6 +797,10 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         totalKg,
         onlineCount: onlineBills.length,
         onlineTotal: onlineBills.reduce((s, b) => s + b.online, 0),
+        cashCount: cashBills.length,
+        cashTotal: cashBills.reduce((s, b) => s + b.cash, 0),
+        looseCount: looseBills.length,
+        looseTotal,
         summaryRows: summarizeProducts(bills),
       });
     }

@@ -135,6 +135,7 @@ export function POS({ visible }: { visible: boolean }) {
     [unit, select] = useState<Line["unit"]>("bag"),
     [qty, num] = useState("1"),
     [price, rate] = useState(""),
+    [kgAmount, setKgAmount] = useState(""),
     [step, checkout] = useState(false),
     [mode, pay] = useState(0),
     [cash, inCash] = useState(""),
@@ -284,11 +285,63 @@ export function POS({ visible }: { visible: boolean }) {
   function edit(v: Product, u: Line["unit"] = "bag") {
     const safeUnit = u === "kg" && v.kg <= 0 ? "bag" : u;
     const line = cart.find((l) => l.id === v.id && l.unit === safeUnit);
+    const nextRate = line?.rate ?? v[safeUnit];
+    const nextQty = line ? line.qty : 1000;
     choose(v);
     select(safeUnit);
-    rate(String((line?.rate ?? v[safeUnit]) / 100));
-    num(String(line ? line.qty / 1000 : 1));
+    rate(String(nextRate / 100));
+    num(String(nextQty / 1000));
+    setKgAmount(
+      safeUnit === "kg"
+        ? String(
+            amount({
+              id: v.id,
+              unit: "kg",
+              qty: nextQty,
+              rate: nextRate,
+              standard: v.kg,
+            }) / 100,
+          )
+        : "",
+    );
     err("");
+  }
+  function onKgQtyChange(val: string) {
+    num(val);
+    const q = parseDecimal(val, 3);
+    const r = parseDecimal(price);
+    if (Number.isFinite(q) && q > 0 && Number.isFinite(r) && r > 0) {
+      setKgAmount(
+        String(
+          amount({ id: p?.id || "", unit: "kg", qty: q, rate: r, standard: r }) /
+            100,
+        ),
+      );
+    } else setKgAmount("");
+  }
+  function onKgAmountChange(val: string) {
+    setKgAmount(val);
+    const amt = parseDecimal(val);
+    const r = parseDecimal(price);
+    if (Number.isFinite(amt) && amt > 0 && Number.isFinite(r) && r > 0) {
+      const grams = Math.round((amt * 1000) / r);
+      num(grams > 0 ? String(grams / 1000) : "");
+    } else num("");
+  }
+  function onRateChange(val: string) {
+    rate(val);
+    if (unit === "kg") {
+      const q = parseDecimal(qty, 3);
+      const r = parseDecimal(val);
+      if (Number.isFinite(q) && q > 0 && Number.isFinite(r) && r > 0) {
+        setKgAmount(
+          String(
+            amount({ id: p?.id || "", unit: "kg", qty: q, rate: r, standard: r }) /
+              100,
+          ),
+        );
+      } else setKgAmount("");
+    }
   }
   function resetSearch() {
     choose(undefined);
@@ -928,20 +981,47 @@ export function POS({ visible }: { visible: boolean }) {
               )}
               <div className="grid2">
                 <Field
-                  title={t("Quantity", "જથ્થો")}
+                  title={
+                    unit === "kg"
+                      ? t("Quantity (kg)", "જથ્થો (કિલો)")
+                      : t("Quantity", "જથ્થો")
+                  }
                   inputMode="decimal"
+                  placeholder={unit === "kg" ? "e.g. 2.5" : "1"}
                   value={qty}
                   onFocus={(e) => e.target.select()}
-                  onChange={(e) => num(e.target.value)}
+                  onChange={(e) =>
+                    unit === "kg"
+                      ? onKgQtyChange(e.target.value)
+                      : num(e.target.value)
+                  }
                 />
                 <Field
-                  title={t("Selling rate (₹)", "વેચાણ ભાવ (₹)")}
+                  title={
+                    unit === "kg"
+                      ? t("Rate / kg (₹)", "કિલો ભાવ (₹)")
+                      : t("Selling rate (₹)", "વેચાણ ભાવ (₹)")
+                  }
                   inputMode="decimal"
+                  placeholder={t("Rate ₹", "ભાવ ₹")}
                   value={price}
                   onFocus={(e) => e.target.select()}
-                  onChange={(e) => rate(e.target.value)}
+                  onChange={(e) => onRateChange(e.target.value)}
                 />
               </div>
+              {unit === "kg" && (
+                <Field
+                  title={t(
+                    "Or enter customer amount (₹)",
+                    "અથવા ગ્રાહકની રકમ લખો (₹)",
+                  )}
+                  inputMode="decimal"
+                  placeholder={t("e.g. 500", "દા.ત. 500")}
+                  value={kgAmount}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => onKgAmountChange(e.target.value)}
+                />
+              )}
               <small>
                 {t("Standard rate", "મૂળ ભાવ")} {money(p[unit])} ·{" "}
                 {t("Changes apply to this bill only", "ફેરફાર ફક્ત આ બિલ માટે છે")}

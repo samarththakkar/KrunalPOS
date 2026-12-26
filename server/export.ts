@@ -1,11 +1,11 @@
 import ExcelJS from "exceljs";
 import type { Response } from "express";
-import { type Bill, stamp, summarizeProducts } from "../src/model";
+import { type Bill, type ReportType, stamp, summarizeProducts } from "../src/model";
 export async function exportSales(
   bills: Bill[],
   res: Response,
   format: string,
-  report: "bills" | "summary" | "online" = "bills",
+  report: ReportType = "bills",
 ) {
   const wb = new ExcelJS.Workbook();
   const guFont = { name: "Noto Sans Gujarati", size: 11 };
@@ -55,7 +55,19 @@ export async function exportSales(
       row.height = 21;
     }
     const grand = rows.reduce((sum, r) => sum + r.total, 0);
-    const totalRow = s.addRow(["", "Grand Total", "", "", "", "", "", grand / 100]);
+    const totalBags = rows.filter((r) => r.unit === "bag").reduce((sum, r) => sum + r.qty, 0) / 1000;
+    const totalKg = rows.filter((r) => r.unit === "kg").reduce((sum, r) => sum + r.qty, 0) / 1000;
+    const uniqueBills = new Set(bills.map((b) => b.no)).size;
+    const totalRow = s.addRow([
+      "",
+      `Grand Total (${totalBags} bags, ${totalKg} kg)`,
+      "",
+      "",
+      "",
+      "",
+      uniqueBills,
+      grand / 100,
+    ]);
     totalRow.font = { ...guFont, bold: true };
     totalRow.height = 23;
     res.attachment("Krunal-product-summary." + format);
@@ -123,6 +135,113 @@ export async function exportSales(
         .send(
           "\uFEFF" +
             (await wb.csv.writeBuffer({ sheetName: "Online Payments" })).toString(),
+        );
+    } else res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+    return;
+  }
+  if (report === "cash") {
+    const s = sheet("Cash Payments", [
+      ["Bill", 10],
+      ["Time IST", 20],
+      ["Cashier", 20],
+      ["Products", 38],
+      ["Cash INR", 15],
+      ["Online INR", 14],
+      ["Bill Total INR", 15],
+    ]);
+    const cashBills = bills.filter((b) => b.cash > 0);
+    for (const b of cashBills) {
+      const summary = b.items
+        .map(
+          (i) =>
+            `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "bag" : "kg"} × ${i.rate / 100}`,
+        )
+        .join(", ");
+      const row = s.addRow([
+        b.no,
+        stamp(b.date),
+        safe(b.staff),
+        summary,
+        b.cash / 100,
+        b.online / 100,
+        b.total / 100,
+      ]);
+      row.font = guFont;
+      row.height = 21;
+    }
+    const totalRow = s.addRow([
+      "",
+      "",
+      "Grand Total",
+      "",
+      cashBills.reduce((sum, b) => sum + b.cash, 0) / 100,
+      cashBills.reduce((sum, b) => sum + b.online, 0) / 100,
+      cashBills.reduce((sum, b) => sum + b.total, 0) / 100,
+    ]);
+    totalRow.font = { ...guFont, bold: true };
+    totalRow.height = 23;
+    res.attachment("Krunal-cash-payments." + format);
+    if (format === "csv") {
+      res
+        .type("text/csv")
+        .send(
+          "\uFEFF" +
+            (await wb.csv.writeBuffer({ sheetName: "Cash Payments" })).toString(),
+        );
+    } else res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+    return;
+  }
+  if (report === "loose") {
+    const s = sheet("Loose kg Sales", [
+      ["Bill", 10],
+      ["Time IST", 20],
+      ["Cashier", 20],
+      ["Product Name", 28],
+      ["Qty (kg)", 12],
+      ["Rate / kg INR", 14],
+      ["Total INR", 15],
+      ["Payment", 12],
+    ]);
+    let totalKg = 0;
+    let totalAmt = 0;
+    for (const b of bills) {
+      const looseItems = b.items.filter((i) => i.unit === "kg");
+      for (const i of looseItems) {
+        totalKg += i.qty;
+        totalAmt += i.amount;
+        const row = s.addRow([
+          b.no,
+          stamp(b.date),
+          safe(b.staff),
+          safe(i.gu),
+          i.qty / 1000,
+          i.rate / 100,
+          i.amount / 100,
+          b.online ? (b.cash ? "Mixed" : "Online") : "Cash",
+        ]);
+        row.font = guFont;
+        row.height = 21;
+      }
+    }
+    const totalRow = s.addRow([
+      "",
+      "",
+      "Grand Total",
+      "",
+      totalKg / 1000,
+      "",
+      totalAmt / 100,
+      "",
+    ]);
+    totalRow.font = { ...guFont, bold: true };
+    totalRow.height = 23;
+    res.attachment("Krunal-loose-kg." + format);
+    if (format === "csv") {
+      res
+        .type("text/csv")
+        .send(
+          "\uFEFF" +
+            (await wb.csv.writeBuffer({ sheetName: "Loose kg Sales" })).toString(),
         );
     } else res.send(Buffer.from(await wb.xlsx.writeBuffer()));
     return;

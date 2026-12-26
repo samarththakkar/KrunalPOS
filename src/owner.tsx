@@ -35,6 +35,7 @@ import {
   type Product,
   type User,
   type Bill,
+  type ReportType,
   type SalesPage,
   stamp,
   day,
@@ -50,7 +51,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     [dropdownOpen, setDropdownOpen] = useState(false),
     [exporting, setExporting] = useState(false),
     [pdfOpen, setPdfOpen] = useState(false),
-    [reportType, setReportType] = useState<"bills" | "summary" | "online">("bills"),
+    [reportType, setReportType] = useState<ReportType>("bills"),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -150,6 +151,19 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     online = paged ? paged.totalOnline : rows.reduce((a, b) => a + b.online, 0),
     total = paged ? paged.totalAmount : cash + online;
   const summaryRows = paged ? paged.summaryRows : summarizeProducts(rows);
+  const totalBags = paged
+    ? paged.totalBags
+    : rows
+        .flatMap((b) => b.items)
+        .filter((i) => i.unit === "bag")
+        .reduce((a, i) => a + i.qty, 0) / 1000;
+  const totalKg = paged
+    ? paged.totalKg
+    : rows
+        .flatMap((b) => b.items)
+        .filter((i) => i.unit === "kg")
+        .reduce((a, i) => a + i.qty, 0) / 1000;
+  const totalBills = paged ? paged.totalBills : rows.length;
   const onlineRows = paged
     ? reportType === "online"
       ? paged.rows
@@ -158,6 +172,26 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   const onlineTotal = paged
     ? paged.onlineTotal
     : onlineRows.reduce((a, b) => a + b.online, 0);
+  const cashRows = paged
+    ? reportType === "cash"
+      ? paged.rows
+      : []
+    : rows.filter((b) => b.cash > 0).sort((a, b) => a.no - b.no);
+  const cashTotal = paged
+    ? paged.cashTotal
+    : cashRows.reduce((a, b) => a + b.cash, 0);
+  const looseRows = paged
+    ? reportType === "loose"
+      ? paged.rows
+      : []
+    : rows
+        .filter((b) => b.items.some((i) => i.unit === "kg"))
+        .sort((a, b) => a.no - b.no);
+  const looseTotal = paged
+    ? paged.looseTotal
+    : looseRows
+        .flatMap((b) => b.items.filter((i) => i.unit === "kg"))
+        .reduce((a, i) => a + i.amount, 0);
   const totalCount = paged ? paged.totalCount : rows.length;
   const items = rows.flatMap((b) => b.items.map((i) => ({ ...i, b })));
   const overrides = items.filter((i) => i.rate !== i.standard);
@@ -275,7 +309,11 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
           ? "Krunal-product-summary-"
           : reportType === "online"
             ? "Krunal-online-payments-"
-            : "Krunal-";
+            : reportType === "cash"
+              ? "Krunal-cash-payments-"
+              : reportType === "loose"
+                ? "Krunal-loose-kg-"
+                : "Krunal-";
       const filename = prefix + from + "-" + to + "." + format;
       if (native) {
         const files = [new File([blob], filename, { type: blob.type })];
@@ -334,7 +372,56 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       const grand = summaryRows.reduce((s, r) => s + r.total, 0);
       tableHtml = `<thead><tr><th>Code</th><th>Product Name</th><th>Weight</th><th>Unit</th><th style="text-align:right">Rate</th><th style="text-align:right">Total Qty</th><th style="text-align:right">Bills</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${bodyRows}</tbody>
-        <tfoot><tr><td colspan="7" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>`;
+        <tfoot><tr><td colspan="7" style="text-align:right">Grand Total (${totalBills} bills · ${totalBags} bags · ${totalKg} kg)</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>`;
+    } else if (reportType === "cash") {
+      subtitle = `Cash Payments · ${subtitle}`;
+      const bodyRows = cashRows
+        .map(
+          (b) => `<tr>
+            <td>#${b.no}</td>
+            <td>${escHtml(stamp(b.date))}</td>
+            <td>${escHtml(b.staff)}</td>
+            <td>${escHtml(
+              b.items
+                .map(
+                  (i) =>
+                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"} × ${money(i.rate)}`,
+                )
+                .join(", "),
+            )}</td>
+            <td style="text-align:right">${escHtml(money(b.cash))}</td>
+            <td style="text-align:right">${escHtml(money(b.online))}</td>
+            <td style="text-align:right">${escHtml(money(b.total))}</td>
+          </tr>`,
+        )
+        .join("");
+      const totalOnlineSplit = cashRows.reduce((s, b) => s + b.online, 0);
+      const totalAll = cashRows.reduce((s, b) => s + b.total, 0);
+      tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Staff</th><th>Products</th><th style="text-align:right">Cash</th><th style="text-align:right">Online</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>${bodyRows}</tbody>
+        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(cashTotal))}</td><td style="text-align:right">${escHtml(money(totalOnlineSplit))}</td><td style="text-align:right">${escHtml(money(totalAll))}</td></tr></tfoot>`;
+    } else if (reportType === "loose") {
+      subtitle = `Loose kg Sales · ${subtitle}`;
+      const bodyRows = looseRows
+        .flatMap((b) =>
+          b.items
+            .filter((i) => i.unit === "kg")
+            .map(
+              (i) => `<tr>
+                <td>#${b.no}</td>
+                <td>${escHtml(stamp(b.date))}</td>
+                <td>${escHtml(b.staff)}</td>
+                <td>${escHtml(i.gu)}</td>
+                <td style="text-align:right">${i.qty / 1000} kg</td>
+                <td style="text-align:right">${escHtml(money(i.rate))}</td>
+                <td style="text-align:right">${escHtml(money(i.amount))}</td>
+              </tr>`,
+            ),
+        )
+        .join("");
+      tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Staff</th><th>Product</th><th style="text-align:right">Qty (kg)</th><th style="text-align:right">Rate / kg</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>${bodyRows}</tbody>
+        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${totalKg} kg</td><td></td><td style="text-align:right">${escHtml(money(looseTotal))}</td></tr></tfoot>`;
     } else if (reportType === "online") {
       subtitle = `Online Payments · ${subtitle}`;
       const bodyRows = onlineRows
@@ -405,9 +492,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     const hasRows =
       reportType === "online"
         ? onlineRows.length > 0
-        : reportType === "summary"
-          ? summaryRows.length > 0
-          : rows.length > 0;
+        : reportType === "cash"
+          ? cashRows.length > 0
+          : reportType === "loose"
+            ? looseRows.length > 0
+            : reportType === "summary"
+              ? summaryRows.length > 0
+              : rows.length > 0;
     if (!hasRows) {
       notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
       return;
@@ -557,12 +648,14 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 </div>
               )}
           </div>
-          <div className="tabs" role="tablist" aria-label={t("Report type", "અહેવાલનો પ્રકાર")}>
+          <div className="tabs report-tabs" role="tablist" aria-label={t("Report type", "અહેવાલનો પ્રકાર")}>
             {(
               [
                 ["bills", t("Bills", "બિલ")],
                 ["summary", t("Product summary", "વસ્તુ સારાંશ")],
                 ["online", t("Online", "ઓનલાઇન")],
+                ["cash", t("Cash", "રોકડ")],
+                ["loose", t("Loose kg", "છૂટક કિલો")],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -680,23 +773,46 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 </button>
               </div>
             ) : (
-              <div className="row between">
-                <h2>
-                  {reportType === "summary"
-                    ? `${t("Product summary", "વસ્તુ સારાંશ")} (${summaryRows.length})`
-                    : reportType === "online"
-                      ? `${t("Online payments", "ઓનલાઇન ચુકવણી")} (${paged ? paged.onlineCount : onlineRows.length})`
-                      : `${t("Bills", "બિલ")} (${totalCount})`}
-                </h2>
-                <b>
-                  {money(
-                    reportType === "online"
-                      ? onlineTotal
-                      : reportType === "summary"
-                        ? summaryRows.reduce((s, r) => s + r.total, 0)
-                        : total,
-                  )}
-                </b>
+              <div className="stack" style={{ gap: 8, marginBottom: 6 }}>
+                <div className="row between">
+                  <h2>
+                    {reportType === "summary"
+                      ? `${t("Product summary", "વસ્તુ સારાંશ")} (${totalBills} ${t("bills", "બિલ")})`
+                      : reportType === "online"
+                        ? `${t("Online payments", "ઓનલાઇન ચુકવણી")} (${paged ? paged.onlineCount : onlineRows.length})`
+                        : reportType === "cash"
+                          ? `${t("Cash payments", "રોકડ ચુકવણી")} (${paged ? paged.cashCount : cashRows.length})`
+                          : reportType === "loose"
+                            ? `${t("Loose kg sales", "છૂટક કિલો વેચાણ")} (${paged ? paged.looseCount : looseRows.length})`
+                            : `${t("Bills", "બિલ")} (${totalCount})`}
+                  </h2>
+                  <b>
+                    {money(
+                      reportType === "online"
+                        ? onlineTotal
+                        : reportType === "cash"
+                          ? cashTotal
+                          : reportType === "loose"
+                            ? looseTotal
+                            : reportType === "summary"
+                              ? summaryRows.reduce((s, r) => s + r.total, 0)
+                              : total,
+                    )}
+                  </b>
+                </div>
+                {reportType === "summary" && (
+                  <div className="pill row between" style={{ fontSize: 12.5 }}>
+                    <span>
+                      {t("Bills", "બિલ")}: <b>{totalBills}</b>
+                    </span>
+                    <span>
+                      {t("Bags", "થેલી")}: <b>{totalBags}</b>
+                    </span>
+                    <span>
+                      {t("Loose kg", "છૂટક કિલો")}: <b>{totalKg}</b>
+                    </span>
+                  </div>
+                )}
               </div>
             )}
             <div
@@ -766,6 +882,83 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                   <Blank>
                     <Smartphone size={30} />
                     {t("No online payments", "ઓનલાઇન ચુકવણી મળી નથી")}
+                  </Blank>
+                )
+              ) : !dashboard && reportType === "cash" ? (
+                cashRows.length ? (
+                  cashRows.map((b) => (
+                    <button className="flat list" key={b.no} onClick={() => show(b)}>
+                      <span className="badge">
+                        <Banknote />
+                      </span>
+                      <div className="grow">
+                        <b>
+                          #{b.no} · {b.staff}
+                        </b>
+                        <small>
+                          {stamp(b.date)}
+                          {b.online > 0 ? ` · ${t("Mixed", "મિશ્ર")}` : ""}
+                        </small>
+                        <small className="item-summary">
+                          {b.items
+                            .map(
+                              (i) =>
+                                `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
+                            )
+                            .join(", ")}
+                        </small>
+                      </div>
+                      <div className="right">
+                        <b>{money(b.cash)}</b>
+                        {b.online > 0 && (
+                          <small>
+                            {t("Bill", "બિલ")} {money(b.total)}
+                          </small>
+                        )}
+                      </div>
+                      <ChevronRight size={16} />
+                    </button>
+                  ))
+                ) : (
+                  <Blank>
+                    <Banknote size={30} />
+                    {t("No cash payments", "રોકડ ચુકવણી મળી નથી")}
+                  </Blank>
+                )
+              ) : !dashboard && reportType === "loose" ? (
+                looseRows.length ? (
+                  looseRows.flatMap((b) =>
+                    b.items
+                      .filter((i) => i.unit === "kg")
+                      .map((i, idx) => (
+                        <button
+                          className="flat list"
+                          key={`${b.no}-${i.id}-${idx}`}
+                          onClick={() => show(b)}
+                        >
+                          <span className="badge">
+                            <Scale />
+                          </span>
+                          <div className="grow">
+                            <b>
+                              #{b.no} · {i.gu}
+                            </b>
+                            <small>
+                              {stamp(b.date)} · {b.staff} · {i.qty / 1000}{" "}
+                              {t("kg", "કિલો")} × {money(i.rate)}
+                            </small>
+                          </div>
+                          <div className="right">
+                            <b>{money(i.amount)}</b>
+                          </div>
+                          <ChevronRight size={16} />
+                        </button>
+                      )),
+                  )
+                ) : (
+                  <Blank>
+                    <Scale size={30} />
+                    {t("No loose kg sales", "છૂટક કિલો વેચાણ મળ્યું નથી")}
                   </Blank>
                 )
               ) : groups[dashboard ? tab : 0].length ? (
@@ -886,9 +1079,100 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     <tfoot>
                       <tr>
                         <td colSpan={3} className="right">
-                          {t("Grand Total", "કુલ રકમ")}
+                          {t("Grand Total", "કુલ રકમ")} ({totalBills} {t("bills", "બિલ")} · {totalBags} {t("bags", "થેલી")} · {totalKg} kg)
                         </td>
                         <td className="right">{money(summaryRows.reduce((s, r) => s + r.total, 0))}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                ) : reportType === "cash" ? (
+                  <table className="pdf-table pdf-fit">
+                    <thead>
+                      <tr>
+                        <th>{t("Bill & Staff", "બિલ / સ્ટાફ")}</th>
+                        <th className="right">{t("Cash", "રોકડ")}</th>
+                        <th className="right">{t("Online", "ઓનલાઇન")}</th>
+                        <th className="right">{t("Total", "કુલ")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cashRows.map((b) => (
+                        <tr key={b.no}>
+                          <td>
+                            <b>
+                              #{b.no} · {b.staff}
+                            </b>
+                            <small>{stamp(b.date)}</small>
+                            <small>
+                              {b.items
+                                .map(
+                                  (i) =>
+                                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "થેલી" : "કિલો"} × ${money(i.rate)}`,
+                                )
+                                .join(", ")}
+                            </small>
+                          </td>
+                          <td className="right">
+                            <b>{money(b.cash)}</b>
+                          </td>
+                          <td className="right">{money(b.online)}</td>
+                          <td className="right">{money(b.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td className="right">{t("Grand Total", "કુલ રકમ")}</td>
+                        <td className="right">{money(cashTotal)}</td>
+                        <td className="right">
+                          {money(cashRows.reduce((s, b) => s + b.online, 0))}
+                        </td>
+                        <td className="right">
+                          {money(cashRows.reduce((s, b) => s + b.total, 0))}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                ) : reportType === "loose" ? (
+                  <table className="pdf-table pdf-fit">
+                    <thead>
+                      <tr>
+                        <th>{t("Bill / Product", "બિલ / વસ્તુ")}</th>
+                        <th className="right">{t("Qty (kg)", "જથ્થો")}</th>
+                        <th className="right">{t("Rate", "ભાવ")}</th>
+                        <th className="right">{t("Total", "કુલ")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {looseRows.flatMap((b) =>
+                        b.items
+                          .filter((i) => i.unit === "kg")
+                          .map((i, idx) => (
+                            <tr key={`${b.no}-${i.id}-${idx}`}>
+                              <td>
+                                <b>
+                                  #{b.no} · {i.gu}
+                                </b>
+                                <small>
+                                  {stamp(b.date)} · {b.staff}
+                                </small>
+                              </td>
+                              <td className="right">{i.qty / 1000} kg</td>
+                              <td className="right">{money(i.rate)}</td>
+                              <td className="right">
+                                <b>{money(i.amount)}</b>
+                              </td>
+                            </tr>
+                          )),
+                      )}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={2} className="right">
+                          {totalKg} kg
+                        </td>
+                        <td className="right">{t("Total", "કુલ")}</td>
+                        <td className="right">{money(looseTotal)}</td>
                       </tr>
                     </tfoot>
                   </table>

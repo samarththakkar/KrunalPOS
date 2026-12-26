@@ -1744,6 +1744,20 @@ a.button.primary {
 .item-summary {
   font-size: calc(13px * var(--text-scale));
 }
+.tabs.report-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  flex-wrap: nowrap;
+}
+.tabs.report-tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs.report-tabs button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  padding: 7px 12px;
+}
 .size-tabs button {
   flex-direction: column;
   gap: 2px;
