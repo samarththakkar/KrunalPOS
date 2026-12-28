@@ -486,19 +486,31 @@ function Shop({
     tick();
     const task = setInterval(tick, 30000);
     window.addEventListener("focus", tick);
-    const socket = io(origin || window.location.origin, {
+    let socket = io(origin || window.location.origin, {
       transports: ["websocket", "polling"],
     });
-    socket.on("ksa:change", (payload: { type?: string }) => {
-      if (payload?.type === "products") refresh().catch(() => {});
-      if (payload?.type)
-        window.dispatchEvent(
-          new CustomEvent("ksa-realtime", { detail: payload.type }),
-        );
-    });
+    const bindSocket = (s: typeof socket) => {
+      s.on("ksa:change", (payload: { type?: string }) => {
+        if (payload?.type === "products") refresh().catch(() => {});
+        if (payload?.type)
+          window.dispatchEvent(
+            new CustomEvent("ksa-realtime", { detail: payload.type }),
+          );
+      });
+    };
+    bindSocket(socket);
+    const onOrigin = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (!next) return;
+      socket.disconnect();
+      socket = io(next, { transports: ["websocket", "polling"] });
+      bindSocket(socket);
+    };
+    window.addEventListener("ksa-origin", onOrigin);
     return () => {
       clearInterval(task);
       window.removeEventListener("focus", tick);
+      window.removeEventListener("ksa-origin", onOrigin);
       socket.disconnect();
     };
   }, []);

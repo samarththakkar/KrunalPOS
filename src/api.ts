@@ -16,28 +16,45 @@ export function isNewerVersion(remote: string, current: string) {
   }
   return false;
 }
-export async function checkAppUpdate(): Promise<UpdateInfo | null> {
-  try {
-    const r = await fetch((origin || "") + "/version.json?t=" + Date.now(), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!r.ok) return null;
-    const data = (await r.json()) as UpdateInfo;
-    if (data?.version && data?.apkUrl && isNewerVersion(data.version, APP_VERSION))
-      return data;
-    return null;
-  } catch {
-    return null;
-  }
-}
 export const native = Capacitor.isNativePlatform();
+export const PRIMARY_ORIGIN = "https://krunalpos-s8ug.onrender.com";
+export const BACKUP_ORIGIN = "https://krunalpos-1.onrender.com";
+export const API_ORIGINS = native
+  ? [
+      (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, ""),
+      PRIMARY_ORIGIN,
+      BACKUP_ORIGIN,
+    ].filter((v, i, a) => /^https:\/\/[^/]+$/.test(v) && a.indexOf(v) === i)
+  : [""];
+export let origin = API_ORIGINS[0] || "";
+let activeOriginIdx = 0;
+function switchOrigin() {
+  if (!native || API_ORIGINS.length < 2) return false;
+  activeOriginIdx = (activeOriginIdx + 1) % API_ORIGINS.length;
+  origin = API_ORIGINS[activeOriginIdx];
+  window.dispatchEvent(new CustomEvent("ksa-origin", { detail: origin }));
+  return true;
+}
+export async function checkAppUpdate(): Promise<UpdateInfo | null> {
+  const candidates = native ? API_ORIGINS : [""];
+  for (const base of candidates) {
+    try {
+      const r = await fetch((base || "") + "/version.json?t=" + Date.now(), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) continue;
+      const data = (await r.json()) as UpdateInfo;
+      if (data?.version && data?.apkUrl && isNewerVersion(data.version, APP_VERSION))
+        return data;
+      return null;
+    } catch {}
+  }
+  return null;
+}
 export const isIOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-export const origin = native
-  ? (import.meta.env.VITE_API_ORIGIN || "").replace(/\/$/, "")
-  : "";
 const TOKEN_KEY = "ksa-token";
 let token = native ? localStorage.getItem(TOKEN_KEY) || "" : "";
 export function session(value: string) {
@@ -52,23 +69,55 @@ export async function api<T = any>(
   body?: unknown,
   method = body ? "POST" : "GET",
 ): Promise<T> {
-  if (native && !/^https:\/\/[^/]+$/.test(origin)) throw Error("CONFIG");
-  const r = await fetch(origin + "/api/" + path, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "X-KSA": native ? "native" : "web",
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(path.startsWith("printer") ? 24000 : 15000),
-  });
-  if (!r.ok) {
-    const msg = await r.json().catch(() => ({ error: "SERVER" }));
-    if (msg.error === "SESSION") window.dispatchEvent(new Event("expired"));
-    throw Error(msg.error);
+  if (native && !API_ORIGINS.length) throw Error("CONFIG");
+  const attempts = native ? API_ORIGINS.length : 1;
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const r = await fetch(origin + "/api/" + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-KSA": native ? "native" : "web",
+          ...(token ? { Authorization: "Bearer " + token } : {}),
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(path.startsWith("printer") ? 24000 : 15000),
+      });
+      if ([502, 503, 504].includes(r.status) && i < attempts - 1 && switchOrigin()) {
+        continue;
+      }
+      if (!r.ok) {
+        const msg = await r.json().catch(() => ({ error: "SERVER" }));
+        if (msg.error === "SESSION") window.dispatchEvent(new Event("expired"));
+        throw Error(msg.error);
+      }
+      return path.includes("&format=") ? ((await r.blob()) as T) : r.json();
+    } catch (e) {
+      lastErr = e;
+      const isAppError =
+        e instanceof Error &&
+        [
+          "LOGIN",
+          "CONFIG",
+          "SESSION",
+          "STALE",
+          "FORBIDDEN",
+          "INVALID",
+          "PAYMENT",
+          "AMOUNT",
+          "DUPLICATE",
+          "LIMIT",
+          "SERVER",
+          "REUSED",
+          "QUANTITY",
+          "MISSING",
+        ].includes(e.message);
+      if (!isAppError && i < attempts - 1 && switchOrigin()) continue;
+      throw e;
+    }
   }
-  return path.includes("&format=") ? ((await r.blob()) as T) : r.json();
+  throw lastErr || Error("SERVER");
 }
 export type Translate = (english: string, gujarati: string) => string;
 export function errorText(e: unknown, t: Translate) {
