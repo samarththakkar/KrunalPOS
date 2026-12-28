@@ -56,7 +56,7 @@ export async function connect(
       // Run DDL/schema initialization on the direct (unpooled) connection per Neon best practices.
       const client = new pg.Client({
         connectionString: unpooledUrl,
-        connectionTimeoutMillis: 15000,
+        connectionTimeoutMillis: 30000,
       });
       await client.connect();
       try {
@@ -69,7 +69,7 @@ export async function connect(
       connectionString: url,
       max: 8,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 15000,
+      connectionTimeoutMillis: 30000,
     });
     pool.on("error", (err) => {
       console.error("Postgres pool error", err.message);

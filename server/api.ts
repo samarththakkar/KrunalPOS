@@ -189,6 +189,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     });
     next();
   });
+  app.get("/health", (_, res) => res.status(200).json({ ok: true }));
   app.use("/api", api);
   api.use((req, res, next) => {
     res.set("Cache-Control", "no-store");

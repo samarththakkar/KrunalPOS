@@ -33,11 +33,26 @@ if (
     "Use TLS_CERT and TLS_KEY for a network listener. Default mode is local only.",
   );
 }
-const db = await connect(
-  postgres?.databaseUrl,
-  undefined,
-  postgres?.databaseUrlUnpooled,
-);
+async function connectWithRetry(attempts = 5) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      return await connect(
+        postgres?.databaseUrl,
+        undefined,
+        postgres?.databaseUrlUnpooled,
+      );
+    } catch (e) {
+      if (i === attempts) throw e;
+      console.warn(
+        `Database connect attempt ${i}/${attempts} failed, retrying in 2s…`,
+        e instanceof Error ? e.message : e,
+      );
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  throw Error("Database connection failed");
+}
+const db = await connectWithRetry();
 let io: Server | undefined;
 const app = appFor(db, (type) => {
   io?.emit("ksa:change", { type });
