@@ -54,6 +54,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     [pdfBills, setPdfBills] = useState<Bill[] | null>(null),
     [pdfLoading, setPdfLoading] = useState(false),
     [reportType, setReportType] = useState<ReportType>("bills"),
+    [summaryPay, setSummaryPay] = useState<"all" | "cash" | "online">("all"),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -84,6 +85,9 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     to +
     (selectedProducts.length
       ? "&product=" + encodeURIComponent(selectedProducts.join(","))
+      : "") +
+    (!dashboard && reportType === "summary" && summaryPay !== "all"
+      ? "&pay=" + summaryPay
       : "");
   function toggleProduct(id: string) {
     setSelectedProducts((prev) =>
@@ -165,7 +169,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
         .flatMap((b) => b.items)
         .filter((i) => i.unit === "kg")
         .reduce((a, i) => a + i.qty, 0) / 1000;
-  const totalBills = paged ? paged.totalBills : rows.length;
+  const totalBills = paged
+    ? reportType === "summary" && summaryPay === "cash"
+      ? paged.cashCount
+      : reportType === "summary" && summaryPay === "online"
+        ? paged.onlineCount
+        : paged.totalBills
+    : rows.length;
   const onlineRows = paged
     ? reportType === "online"
       ? paged.rows
@@ -393,7 +403,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     let tableHtml = "";
     let subtitle = `${escHtml(from)} to ${escHtml(to)}${escHtml(chosenLabel)}`;
     if (reportType === "summary") {
-      subtitle = `Product Summary · ${subtitle}`;
+      const payLabel =
+        summaryPay === "cash"
+          ? "Cash · "
+          : summaryPay === "online"
+            ? "Online · "
+            : "";
+      subtitle = `Product Summary · ${payLabel}${subtitle}`;
       const bodyRows = summaryRows
         .map(
           (r) => `<tr>
@@ -853,17 +869,41 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                   </b>
                 </div>
                 {reportType === "summary" && (
-                  <div className="pill row between" style={{ fontSize: 12.5 }}>
-                    <span>
-                      {t("Bills", "બિલ")}: <b>{totalBills}</b>
-                    </span>
-                    <span>
-                      {t("Bags", "થેલી")}: <b>{totalBags}</b>
-                    </span>
-                    <span>
-                      {t("Loose kg", "છૂટક કિલો")}: <b>{totalKg}</b>
-                    </span>
-                  </div>
+                  <>
+                    <div className="row wrap" style={{ gap: 8 }}>
+                      <select
+                        aria-label={t("Payment filter", "ચુકવણી પ્રકાર")}
+                        value={summaryPay}
+                        onChange={(e) =>
+                          setSummaryPay(
+                            e.target.value as "all" | "cash" | "online",
+                          )
+                        }
+                        style={{ flex: 1, minWidth: 160 }}
+                      >
+                        <option value="all">
+                          {t("All (Cash + Online)", "બધાં (રોકડ + ઓનલાઇન)")}
+                        </option>
+                        <option value="cash">
+                          {t("Cash sales", "રોકડ વેચાણ")}
+                        </option>
+                        <option value="online">
+                          {t("Online sales", "ઓનલાઇન વેચાણ")}
+                        </option>
+                      </select>
+                    </div>
+                    <div className="pill row between" style={{ fontSize: 12.5 }}>
+                      <span>
+                        {t("Bills", "બિલ")}: <b>{totalBills}</b>
+                      </span>
+                      <span>
+                        {t("Bags", "થેલી")}: <b>{totalBags}</b>
+                      </span>
+                      <span>
+                        {t("Loose kg", "છૂટક કિલો")}: <b>{totalKg}</b>
+                      </span>
+                    </div>
+                  </>
                 )}
               </div>
             )}

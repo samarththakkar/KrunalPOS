@@ -614,6 +614,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       format,
       product: productFilter,
       report,
+      pay: payFilter,
       limit: limitParam,
       offset: offsetParam,
       summary,
@@ -626,6 +627,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           .enum(["bills", "summary", "online", "cash", "loose"])
           .optional()
           .default("bills"),
+        pay: z.enum(["all", "cash", "online"]).optional().default("all"),
         product: z.string().trim().max(2000).optional(),
         limit: z.coerce.number().int().min(1).max(200).optional(),
         offset: z.coerce.number().int().min(0).optional(),
@@ -677,6 +679,12 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         from bills where date >= $1 and date < $2::timestamptz + interval '24 hours'`,
         [startTs, endTs],
       );
+      const summaryPaySql =
+        report === "summary" && payFilter === "cash"
+          ? " and b.cash > 0"
+          : report === "summary" && payFilter === "online"
+            ? " and b.online > 0"
+            : "";
       const summaryRows = await db.query<{
         id: string;
         code: string;
@@ -699,7 +707,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           sum((item->>'amount')::bigint)::float8 as total,
           count(distinct b.no)::int as bills
         from bills b, jsonb_array_elements(b.items) as item
-        where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours'
+        where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours'${summaryPaySql}
         group by item->>'id', item->>'code', item->>'gu', nullif(item->>'weight', '')::int, item->>'unit', (item->>'rate')::float8
         order by (item->>'code') asc, (item->>'unit') asc, (item->>'rate')::float8 desc`,
         [startTs, endTs],
@@ -761,8 +769,14 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by date asc, no asc",
       [startTs, endTs],
     );
+    const payFilteredBills =
+      payFilter === "cash"
+        ? rawBills.filter((b) => b.cash > 0)
+        : payFilter === "online"
+          ? rawBills.filter((b) => b.online > 0)
+          : rawBills;
     const bills = idSet.size
-      ? rawBills
+      ? payFilteredBills
           .map((b) => {
             const items = b.items.filter((i) => idSet.has(i.id));
             return items.length
@@ -774,7 +788,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
               : null;
           })
           .filter((b): b is Bill => Boolean(b))
-      : rawBills;
+      : payFilteredBills;
     if (format) {
       await exportSales(bills, res, format, report);
       return;
