@@ -20,6 +20,7 @@ export type Line = {
   qty: number;
   rate: number;
   standard: number;
+  exact?: number;
 };
 export type Item = Line & {
   code: string;
@@ -63,6 +64,7 @@ export function parseDecimal(value: string, digits = 2) {
 }
 // Each quantity uses thousandths of a unit. Rates and totals use paise.
 export function amount(l: Line) {
+  if (l.unit === "kg" && l.exact !== undefined) return l.exact;
   return Number((BigInt(l.rate) * BigInt(l.qty) + 500n) / 1000n);
 }
 export const validName = (s: string) =>

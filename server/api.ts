@@ -97,6 +97,7 @@ const line = z.object({
   unit: z.enum(["bag", "kg"]),
   rate: positive,
   standard: positive,
+  exact: positive.optional(),
 });
 const lines = z.array(line).min(1).max(80);
 const value = z.number().int().nonnegative().max(100000000000);
@@ -155,14 +156,21 @@ async function quote(q: Query, ls: RequestBill["lines"]) {
       throw new Fail(400, "QUANTITY");
     seen.add(l.id + l.unit);
     const { code, gu, weight } = p;
-    if (amount(l) < 1) throw new Fail(400, "AMOUNT");
+    if (l.exact !== undefined) {
+      if (l.unit !== "kg") throw new Fail(400, "AMOUNT");
+      const raw = Number((BigInt(l.rate) * BigInt(l.qty) + 500n) / 1000n);
+      const tol = Math.max(5, Math.ceil(l.rate / 1000) + 2);
+      if (Math.abs(l.exact - raw) > tol) throw new Fail(400, "AMOUNT");
+    }
+    const lineAmount = amount(l);
+    if (lineAmount < 1) throw new Fail(400, "AMOUNT");
     return {
       ...l,
       code,
       gu,
       weight,
       standard: p[l.unit],
-      amount: amount(l),
+      amount: lineAmount,
     };
   });
   const total = items.reduce((n, i) => n + i.amount, 0);

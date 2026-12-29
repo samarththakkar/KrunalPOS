@@ -138,6 +138,7 @@ export function POS({ visible }: { visible: boolean }) {
     [qty, num] = useState("1"),
     [price, rate] = useState(""),
     [kgAmount, setKgAmount] = useState(""),
+    [kgExact, setKgExact] = useState(false),
     [step, checkout] = useState(false),
     [mode, pay] = useState(0),
     [cash, inCash] = useState(""),
@@ -213,12 +214,16 @@ export function POS({ visible }: { visible: boolean }) {
     (l) => !active.some((v) => v.id === l.id && v[l.unit] === l.standard),
   );
   const lines = cart.map(({ p, ...l }) => l);
+  const exactPaise = unit === "kg" && kgExact ? parseDecimal(kgAmount) : NaN;
   const proposed: Line = {
     id: p?.id || "",
     unit,
     qty: parseDecimal(qty, 3),
     rate: parseDecimal(price),
     standard: p ? p[unit] : 0,
+    ...(Number.isFinite(exactPaise) && exactPaise > 0
+      ? { exact: exactPaise }
+      : {}),
   };
   const valid =
     proposed.qty > 0 &&
@@ -266,6 +271,7 @@ export function POS({ visible }: { visible: boolean }) {
         qty: item.qty,
         rate: item.rate,
         standard: item.standard,
+        ...(item.exact !== undefined ? { exact: item.exact } : {}),
         p: live || fallback,
       };
     });
@@ -314,6 +320,7 @@ export function POS({ visible }: { visible: boolean }) {
     select(safeUnit);
     rate(String(nextRate / 100));
     num(String(nextQty / 1000));
+    setKgExact(safeUnit === "kg" && line?.exact !== undefined);
     setKgAmount(
       safeUnit === "kg"
         ? String(
@@ -323,6 +330,7 @@ export function POS({ visible }: { visible: boolean }) {
               qty: nextQty,
               rate: nextRate,
               standard: v.kg,
+              ...(line?.exact !== undefined ? { exact: line.exact } : {}),
             }) / 100,
           )
         : "",
@@ -331,6 +339,7 @@ export function POS({ visible }: { visible: boolean }) {
   }
   function onKgQtyChange(val: string) {
     num(val);
+    setKgExact(false);
     const q = parseDecimal(val, 3);
     const r = parseDecimal(price);
     if (Number.isFinite(q) && q > 0 && Number.isFinite(r) && r > 0) {
@@ -347,23 +356,40 @@ export function POS({ visible }: { visible: boolean }) {
     const amt = parseDecimal(val);
     const r = parseDecimal(price);
     if (Number.isFinite(amt) && amt > 0 && Number.isFinite(r) && r > 0) {
+      setKgExact(true);
       const grams = Math.round((amt * 1000) / r);
       num(grams > 0 ? String(grams / 1000) : "");
-    } else num("");
+    } else {
+      setKgExact(false);
+      num("");
+    }
   }
   function onRateChange(val: string) {
     rate(val);
     if (unit === "kg") {
-      const q = parseDecimal(qty, 3);
       const r = parseDecimal(val);
-      if (Number.isFinite(q) && q > 0 && Number.isFinite(r) && r > 0) {
-        setKgAmount(
-          String(
-            amount({ id: p?.id || "", unit: "kg", qty: q, rate: r, standard: r }) /
-              100,
-          ),
-        );
-      } else setKgAmount("");
+      if (kgExact) {
+        const amt = parseDecimal(kgAmount);
+        if (Number.isFinite(amt) && amt > 0 && Number.isFinite(r) && r > 0) {
+          const grams = Math.round((amt * 1000) / r);
+          num(grams > 0 ? String(grams / 1000) : "");
+        } else num("");
+      } else {
+        const q = parseDecimal(qty, 3);
+        if (Number.isFinite(q) && q > 0 && Number.isFinite(r) && r > 0) {
+          setKgAmount(
+            String(
+              amount({
+                id: p?.id || "",
+                unit: "kg",
+                qty: q,
+                rate: r,
+                standard: r,
+              }) / 100,
+            ),
+          );
+        } else setKgAmount("");
+      }
     }
   }
   function resetSearch() {
