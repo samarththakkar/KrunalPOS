@@ -12,7 +12,9 @@
     "start": "tsx server/start.ts",
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",
-    "native": "npm run build && cap sync"
+    "native": "npm run build && cap sync",
+    "bump": "node tools/release-apk.mjs bump",
+    "publish-apk": "node tools/release-apk.mjs publish"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",
