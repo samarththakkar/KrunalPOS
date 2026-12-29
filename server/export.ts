@@ -160,7 +160,7 @@ export async function exportSales(
       ["Online INR", 14],
       ["Bill Total INR", 15],
     ]);
-    const cashBills = bills.filter((b) => b.cash > 0);
+    const cashBills = bills.filter((b) => b.cash > 0 && b.online === 0);
     for (const b of cashBills) {
       const bags = b.items.filter((i) => i.unit === "bag").reduce((sum, i) => sum + i.qty, 0) / 1000;
       const kg = b.items.filter((i) => i.unit === "kg").reduce((sum, i) => sum + i.qty, 0) / 1000;

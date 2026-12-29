@@ -653,7 +653,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         report === "online"
           ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and online > 0"
           : report === "cash"
-            ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and cash > 0"
+            ? "where date >= $1 and date < $2::timestamptz + interval '24 hours' and cash > 0 and online = 0"
             : report === "loose"
               ? `where date >= $1 and date < $2::timestamptz + interval '24 hours' and exists (select 1 from jsonb_array_elements(items) it where it->>'unit' = 'kg')`
               : "where date >= $1 and date < $2::timestamptz + interval '24 hours'";
@@ -674,14 +674,14 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           coalesce(sum(total), 0)::float8 as "totalAmount",
           count(*) filter (where online > 0)::int as "onlineCount",
           coalesce(sum(online) filter (where online > 0), 0)::float8 as "onlineTotal",
-          count(*) filter (where cash > 0)::int as "cashCount",
-          coalesce(sum(cash) filter (where cash > 0), 0)::float8 as "cashTotal"
+          count(*) filter (where cash > 0 and online = 0)::int as "cashCount",
+          coalesce(sum(cash) filter (where cash > 0 and online = 0), 0)::float8 as "cashTotal"
         from bills where date >= $1 and date < $2::timestamptz + interval '24 hours'`,
         [startTs, endTs],
       );
       const summaryPaySql =
         report === "summary" && payFilter === "cash"
-          ? " and b.cash > 0"
+          ? " and b.cash > 0 and b.online = 0"
           : report === "summary" && payFilter === "online"
             ? " and b.online > 0"
             : "";
@@ -774,7 +774,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     );
     const payFilteredBills =
       payFilter === "cash"
-        ? rawBills.filter((b) => b.cash > 0)
+        ? rawBills.filter((b) => b.cash > 0 && b.online === 0)
         : payFilter === "online"
           ? rawBills.filter((b) => b.online > 0)
           : rawBills;

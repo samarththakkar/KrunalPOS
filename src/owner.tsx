@@ -180,7 +180,9 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     ? reportType === "online"
       ? paged.rows
       : []
-    : rows.filter((b) => b.online > 0).sort((a, b) => a.no - b.no);
+    : rows
+        .filter((b) => b.online > 0)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
   const onlineTotal = paged
     ? paged.onlineTotal
     : onlineRows.reduce((a, b) => a + b.online, 0);
@@ -188,7 +190,9 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     ? reportType === "cash"
       ? paged.rows
       : []
-    : rows.filter((b) => b.cash > 0).sort((a, b) => a.no - b.no);
+    : rows
+        .filter((b) => b.cash > 0 && b.online === 0)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
   const cashTotal = paged
     ? paged.cashTotal
     : cashRows.reduce((a, b) => a + b.cash, 0);
@@ -198,7 +202,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       : []
     : rows
         .filter((b) => b.items.some((i) => i.unit === "kg"))
-        .sort((a, b) => a.no - b.no);
+        .sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
   const looseTotal = paged
     ? paged.looseTotal
     : looseRows
@@ -374,7 +378,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   }
   const pdfAllBills = pdfBills ?? rows;
   const pdfOnlineRows = pdfAllBills.filter((b) => b.online > 0);
-  const pdfCashRows = pdfAllBills.filter((b) => b.cash > 0);
+  const pdfCashRows = pdfAllBills.filter((b) => b.cash > 0 && b.online === 0);
   const pdfLooseRows = pdfAllBills.filter((b) =>
     b.items.some((i) => i.unit === "kg"),
   );
