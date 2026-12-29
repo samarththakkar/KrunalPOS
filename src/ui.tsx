@@ -23,6 +23,8 @@ export const Context = createContext<{
   editingBill?: Bill;
   editBill: (b: Bill) => void;
   clearEditingBill: () => void;
+  allowBackdated: boolean;
+  setAllowBackdated: (v: boolean) => void;
   refresh: () => Promise<Product[]>;
   go: (s: Screen) => void;
   show: (b: Bill) => void;

@@ -28,7 +28,7 @@ export type Item = Line & {
   amount: number;
 };
 export type Payment = { cash: number; online: number; name: string };
-export type RequestBill = Payment & { op: string; lines: Line[] };
+export type RequestBill = Payment & { op: string; lines: Line[]; date?: string };
 export type Bill = Payment & {
   op: string;
   no: number;

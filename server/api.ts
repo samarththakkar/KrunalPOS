@@ -106,6 +106,7 @@ const order = z.object({
   cash: value,
   online: value,
   name: z.string().trim().max(90),
+  date: z.iso.date().optional(),
 });
 const fields = "id,mobile,name,role,active";
 const cols =
@@ -388,8 +389,17 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         (b.online ? !validName(b.name) : !!b.name)
       )
         throw new Fail(400, "PAYMENT");
+      let billTimestamp: string | null = null;
+      if (b.date) {
+        if (u.role !== "owner") throw new Fail(403, "FORBIDDEN");
+        const today = new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Kolkata",
+        });
+        if (b.date > today) throw new Fail(400, "INVALID");
+        if (b.date < today) billTimestamp = `${b.date}T12:00:00+05:30`;
+      }
       const [bill] = await q(
-        "insert into bills(op,uid,staff,items,total,cash,online,name) values($1,$2,$3,$4,$5,$6,$7,$8) returning " +
+        "insert into bills(op,uid,staff,items,total,cash,online,name,date) values($1,$2,$3,$4,$5,$6,$7,$8,coalesce($9::timestamptz,now())) returning " +
           cols,
         [
           b.op,
@@ -400,6 +410,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           b.cash,
           b.online,
           b.name,
+          billTimestamp,
         ],
       );
       return bill;

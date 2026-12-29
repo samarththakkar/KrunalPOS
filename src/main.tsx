@@ -71,6 +71,8 @@ function SettingsPage({
   owner,
   textSize,
   setTextSize,
+  allowBackdated,
+  setAllowBackdated,
   update,
   onCheckUpdate,
   checkingUpdate,
@@ -81,6 +83,8 @@ function SettingsPage({
   owner: boolean;
   textSize: TextSize;
   setTextSize: (s: TextSize) => void;
+  allowBackdated: boolean;
+  setAllowBackdated: (v: boolean) => void;
   update: UpdateInfo | null;
   onCheckUpdate: () => void;
   checkingUpdate: boolean;
@@ -139,6 +143,27 @@ function SettingsPage({
           <button type="button" className="small" onClick={toggle}>
             {gu ? "English" : "ગુજરાતી"}
           </button>
+        </div>
+      )}
+      {owner && (
+        <div className="panel row between">
+          <div className="grow">
+            <h3>{t("Allow previous-day bills", "પાછલા દિવસનું બિલ બનાવો")}</h3>
+            <small>
+              {t(
+                "Shows a Bill date picker on Payment. Turn OFF after entering missed bills.",
+                "ચુકવણી સમયે બિલની તારીખ પસંદ કરવાનો વિકલ્પ દેખાશે. કામ પૂરું થાય એટલે બંધ કરો.",
+              )}
+            </small>
+          </div>
+          <label className="check" style={{ margin: 0, flexShrink: 0 }}>
+            <input
+              type="checkbox"
+              checked={allowBackdated}
+              onChange={(e) => setAllowBackdated(e.target.checked)}
+            />
+            {allowBackdated ? t("ON", "ચાલુ") : t("OFF", "બંધ")}
+          </label>
         </div>
       )}
       <div className="panel stack">
@@ -445,7 +470,14 @@ function Shop({
     [toast, setToast] = useState<{ msg: string; kind: ToastKind; id: number } | null>(null),
     [offline, down] = useState(false),
     [leaving, ask] = useState(false),
-    [menuOpen, setMenuOpen] = useState(false);
+    [menuOpen, setMenuOpen] = useState(false),
+    [allowBackdated, setAllowBackdatedState] = useState(
+      () => localStorage.getItem("allowBackdated") === "true",
+    );
+  const setAllowBackdated = (v: boolean) => {
+    setAllowBackdatedState(v);
+    localStorage.setItem("allowBackdated", String(v));
+  };
   const seq = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
   function notice(v: string, kind?: ToastKind) {
@@ -646,6 +678,8 @@ function Shop({
         editingBill,
         editBill,
         clearEditingBill,
+        allowBackdated,
+        setAllowBackdated,
         refresh,
         go,
         show,
@@ -768,6 +802,8 @@ function Shop({
                 owner={owner}
                 textSize={textSize}
                 setTextSize={setTextSize}
+                allowBackdated={allowBackdated}
+                setAllowBackdated={setAllowBackdated}
                 update={update}
                 checkingUpdate={checkingUpdate}
                 onCheckUpdate={async () => {

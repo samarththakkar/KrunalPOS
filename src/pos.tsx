@@ -20,6 +20,7 @@ import {
 import { api, errorText, opId } from "./api";
 import {
   amount,
+  day,
   money,
   stamp,
   parseDecimal,
@@ -44,6 +45,7 @@ export function POS({ visible }: { visible: boolean }) {
     notice,
     editingBill,
     clearEditingBill,
+    allowBackdated,
   } = useShop();
   const key = "ksa-pending-" + user.id;
   const queueKey = "ksa-queue-" + user.id;
@@ -143,6 +145,7 @@ export function POS({ visible }: { visible: boolean }) {
     [cashGiven, setCashGiven] = useState(""),
     [confirmClear, setConfirmClear] = useState(false),
     [name, payer] = useState(""),
+    [billDate, setBillDate] = useState(() => day()),
     [msg, err] = useState(""),
     [busy, wait] = useState(false),
     [last, latest] = useState<Bill | null>(null);
@@ -274,6 +277,7 @@ export function POS({ visible }: { visible: boolean }) {
     inOnline("");
     setCashGiven("");
     setConfirmClear(false);
+    setBillDate(day());
     err("");
   }
   useEffect(() => {
@@ -483,6 +487,9 @@ export function POS({ visible }: { visible: boolean }) {
       name: mode ? name : "",
       cash: tender,
       online: total - tender,
+      ...(user.role === "owner" && allowBackdated && billDate !== day()
+        ? { date: billDate }
+        : {}),
     };
     try {
       const other = localStorage.getItem(key);
@@ -503,6 +510,7 @@ export function POS({ visible }: { visible: boolean }) {
       inOnline("");
       setCashGiven("");
       setConfirmClear(false);
+      setBillDate(day());
       latest(bill);
       notice(
         t(
@@ -572,6 +580,7 @@ export function POS({ visible }: { visible: boolean }) {
               inOnline("");
               setCashGiven("");
               setConfirmClear(false);
+              setBillDate(day());
               err("");
               notice(
                 t(
@@ -860,6 +869,25 @@ export function POS({ visible }: { visible: boolean }) {
                   </small>
                 </div>
               </>
+            )}
+            {!editingBill && user.role === "owner" && allowBackdated && (
+              <div className="field">
+                <Field
+                  title={t("Bill date", "બિલની તારીખ")}
+                  type="date"
+                  max={day()}
+                  value={billDate}
+                  onChange={(e) => setBillDate(e.target.value || day())}
+                />
+                {billDate !== day() && (
+                  <small className="highlight">
+                    {t(
+                      "This bill will be saved under the selected previous date.",
+                      "આ બિલ પસંદ કરેલી પાછલી તારીખે સાચવવામાં આવશે.",
+                    )}
+                  </small>
+                )}
+              </div>
             )}
             {!paid && (
               <small>
