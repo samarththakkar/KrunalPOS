@@ -520,7 +520,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       await db.query(
         "select " +
           cols +
-          " from bills where uid=$1 order by no desc limit 50",
+          " from bills where uid=$1 order by date desc, no desc limit 50",
         [r.locals.user.id],
       ),
     );
@@ -721,7 +721,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
         report === "summary"
           ? []
           : await db.query<Bill>(
-              `select ${cols} from bills ${whereClause} order by no asc limit $3 offset $4`,
+              `select ${cols} from bills ${whereClause} order by date asc, no asc limit $3 offset $4`,
               [startTs, endTs, pageLimit, pageOffset],
             );
       const totalCount =
@@ -758,7 +758,7 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
     const rawBills = await db.query<Bill>(
       "select " +
         cols +
-        " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by no asc",
+        " from bills where date >= $1 and date < $2::timestamptz + interval '24 hours' order by date asc, no asc",
       [startTs, endTs],
     );
     const bills = idSet.size

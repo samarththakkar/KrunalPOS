@@ -214,43 +214,64 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
         ? t("Mixed", "મિશ્ર")
         : t("Online", "ઓનલાઇન")
       : t("Cash", "રોકડ");
+  const dateHeading = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  function groupByDate(list: Bill[]) {
+    const map = new Map<string, { key: string; label: string; bills: Bill[] }>();
+    for (const b of list) {
+      const k = day(new Date(b.date));
+      let g = map.get(k);
+      if (!g) {
+        g = { key: k, label: dateHeading(b.date), bills: [] };
+        map.set(k, g);
+      }
+      g.bills.push(b);
+    }
+    return [...map.values()];
+  }
+  const renderBillRow = (b: Bill) => (
+    <button className="flat list" key={b.no} onClick={() => show(b)}>
+      <span className="badge">
+        {b.online ? <Smartphone /> : <Banknote />}
+      </span>
+      <div className="grow">
+        <b>
+          #{b.no} · {b.staff}
+        </b>
+        <small>
+          {dashboard ? stamp(b.date).slice(-5) : stamp(b.date)} · {paid(b)}{" "}
+          {b.name}
+        </small>
+        {!dashboard && (
+          <small className="item-summary">
+            {b.items
+              .map(
+                (i) =>
+                  `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
+              )
+              .join(", ")}
+          </small>
+        )}
+      </div>
+      <div className="right">
+        <b>{money(tab === 1 ? b.online : b.total)}</b>
+        {!dashboard && b.cash > 0 && b.online > 0 && tab === 0 && (
+          <small>
+            {money(b.cash)} + {money(b.online)}
+          </small>
+        )}
+      </div>
+      <ChevronRight size={16} />
+    </button>
+  );
   const bills = rows
     .filter((b) => tab !== 1 || b.online)
-    .map((b) => (
-      <button className="flat list" key={b.no} onClick={() => show(b)}>
-        <span className="badge">
-          {b.online ? <Smartphone /> : <Banknote />}
-        </span>
-        <div className="grow">
-          <b>
-            #{b.no} · {b.staff}
-          </b>
-          <small>
-            {dashboard ? stamp(b.date).slice(-5) : stamp(b.date)} · {paid(b)}{" "}
-            {b.name}
-          </small>
-          {!dashboard && (
-            <small className="item-summary">
-              {b.items
-                .map(
-                  (i) =>
-                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
-                )
-                .join(", ")}
-            </small>
-          )}
-        </div>
-        <div className="right">
-          <b>{money(tab === 1 ? b.online : b.total)}</b>
-          {!dashboard && b.cash > 0 && b.online > 0 && tab === 0 && (
-            <small>
-              {money(b.cash)} + {money(b.online)}
-            </small>
-          )}
-        </div>
-        <ChevronRight size={16} />
-      </button>
-    ));
+    .map(renderBillRow);
   const groups = [
     bills,
     bills,
@@ -845,38 +866,49 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 )
               ) : !dashboard && reportType === "online" ? (
                 onlineRows.length ? (
-                  onlineRows.map((b) => (
-                    <button className="flat list" key={b.no} onClick={() => show(b)}>
-                      <span className="badge">
-                        <Smartphone />
-                      </span>
-                      <div className="grow">
-                        <b>
-                          #{b.no} · {b.name}
-                        </b>
-                        <small>
-                          {stamp(b.date)} · {b.staff}
-                          {b.cash > 0 ? ` · ${t("Mixed", "મિશ્ર")}` : ""}
-                        </small>
-                        <small className="item-summary">
-                          {b.items
-                            .map(
-                              (i) =>
-                                `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
-                            )
-                            .join(", ")}
-                        </small>
+                  groupByDate(onlineRows).map((g) => (
+                    <div key={g.key}>
+                      <div className="date-divider">
+                        <span>{g.label}</span>
+                        <span>
+                          {g.bills.length} {t("bills", "બિલ")} ·{" "}
+                          {money(g.bills.reduce((s, b) => s + b.online, 0))}
+                        </span>
                       </div>
-                      <div className="right">
-                        <b>{money(b.online)}</b>
-                        {b.cash > 0 && (
-                          <small>
-                            {t("Bill", "બિલ")} {money(b.total)}
-                          </small>
-                        )}
-                      </div>
-                      <ChevronRight size={16} />
-                    </button>
+                      {g.bills.map((b) => (
+                        <button className="flat list" key={b.no} onClick={() => show(b)}>
+                          <span className="badge">
+                            <Smartphone />
+                          </span>
+                          <div className="grow">
+                            <b>
+                              #{b.no} · {b.name}
+                            </b>
+                            <small>
+                              {stamp(b.date)} · {b.staff}
+                              {b.cash > 0 ? ` · ${t("Mixed", "મિશ્ર")}` : ""}
+                            </small>
+                            <small className="item-summary">
+                              {b.items
+                                .map(
+                                  (i) =>
+                                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
+                                )
+                                .join(", ")}
+                            </small>
+                          </div>
+                          <div className="right">
+                            <b>{money(b.online)}</b>
+                            {b.cash > 0 && (
+                              <small>
+                                {t("Bill", "બિલ")} {money(b.total)}
+                              </small>
+                            )}
+                          </div>
+                          <ChevronRight size={16} />
+                        </button>
+                      ))}
+                    </div>
                   ))
                 ) : (
                   <Blank>
@@ -886,38 +918,49 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 )
               ) : !dashboard && reportType === "cash" ? (
                 cashRows.length ? (
-                  cashRows.map((b) => (
-                    <button className="flat list" key={b.no} onClick={() => show(b)}>
-                      <span className="badge">
-                        <Banknote />
-                      </span>
-                      <div className="grow">
-                        <b>
-                          #{b.no} · {b.staff}
-                        </b>
-                        <small>
-                          {stamp(b.date)}
-                          {b.online > 0 ? ` · ${t("Mixed", "મિશ્ર")}` : ""}
-                        </small>
-                        <small className="item-summary">
-                          {b.items
-                            .map(
-                              (i) =>
-                                `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
-                            )
-                            .join(", ")}
-                        </small>
+                  groupByDate(cashRows).map((g) => (
+                    <div key={g.key}>
+                      <div className="date-divider">
+                        <span>{g.label}</span>
+                        <span>
+                          {g.bills.length} {t("bills", "બિલ")} ·{" "}
+                          {money(g.bills.reduce((s, b) => s + b.cash, 0))}
+                        </span>
                       </div>
-                      <div className="right">
-                        <b>{money(b.cash)}</b>
-                        {b.online > 0 && (
-                          <small>
-                            {t("Bill", "બિલ")} {money(b.total)}
-                          </small>
-                        )}
-                      </div>
-                      <ChevronRight size={16} />
-                    </button>
+                      {g.bills.map((b) => (
+                        <button className="flat list" key={b.no} onClick={() => show(b)}>
+                          <span className="badge">
+                            <Banknote />
+                          </span>
+                          <div className="grow">
+                            <b>
+                              #{b.no} · {b.staff}
+                            </b>
+                            <small>
+                              {stamp(b.date)}
+                              {b.online > 0 ? ` · ${t("Mixed", "મિશ્ર")}` : ""}
+                            </small>
+                            <small className="item-summary">
+                              {b.items
+                                .map(
+                                  (i) =>
+                                    `${i.gu}${i.weight ? ` (${i.weight / 1000} kg)` : ""} · ${i.qty / 1000} ${i.unit === "bag" ? t("bag", "થેલી") : t("kg", "કિલો")} × ${money(i.rate)}`,
+                                )
+                                .join(", ")}
+                            </small>
+                          </div>
+                          <div className="right">
+                            <b>{money(b.cash)}</b>
+                            {b.online > 0 && (
+                              <small>
+                                {t("Bill", "બિલ")} {money(b.total)}
+                              </small>
+                            )}
+                          </div>
+                          <ChevronRight size={16} />
+                        </button>
+                      ))}
+                    </div>
                   ))
                 ) : (
                   <Blank>
@@ -927,34 +970,49 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                 )
               ) : !dashboard && reportType === "loose" ? (
                 looseRows.length ? (
-                  looseRows.flatMap((b) =>
-                    b.items
-                      .filter((i) => i.unit === "kg")
-                      .map((i, idx) => (
-                        <button
-                          className="flat list"
-                          key={`${b.no}-${i.id}-${idx}`}
-                          onClick={() => show(b)}
-                        >
-                          <span className="badge">
-                            <Scale />
+                  groupByDate(looseRows).map((g) => {
+                    const dayKgItems = g.bills.flatMap((b) =>
+                      b.items
+                        .filter((i) => i.unit === "kg")
+                        .map((i, idx) => ({ b, i, idx })),
+                    );
+                    return (
+                      <div key={g.key}>
+                        <div className="date-divider">
+                          <span>{g.label}</span>
+                          <span>
+                            {dayKgItems.reduce((s, x) => s + x.i.qty, 0) / 1000}{" "}
+                            {t("kg", "કિલો")} ·{" "}
+                            {money(dayKgItems.reduce((s, x) => s + x.i.amount, 0))}
                           </span>
-                          <div className="grow">
-                            <b>
-                              #{b.no} · {i.gu}
-                            </b>
-                            <small>
-                              {stamp(b.date)} · {b.staff} · {i.qty / 1000}{" "}
-                              {t("kg", "કિલો")} × {money(i.rate)}
-                            </small>
-                          </div>
-                          <div className="right">
-                            <b>{money(i.amount)}</b>
-                          </div>
-                          <ChevronRight size={16} />
-                        </button>
-                      )),
-                  )
+                        </div>
+                        {dayKgItems.map(({ b, i, idx }) => (
+                          <button
+                            className="flat list"
+                            key={`${b.no}-${i.id}-${idx}`}
+                            onClick={() => show(b)}
+                          >
+                            <span className="badge">
+                              <Scale />
+                            </span>
+                            <div className="grow">
+                              <b>
+                                #{b.no} · {i.gu}
+                              </b>
+                              <small>
+                                {stamp(b.date)} · {b.staff} · {i.qty / 1000}{" "}
+                                {t("kg", "કિલો")} × {money(i.rate)}
+                              </small>
+                            </div>
+                            <div className="right">
+                              <b>{money(i.amount)}</b>
+                            </div>
+                            <ChevronRight size={16} />
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })
                 ) : (
                   <Blank>
                     <Scale size={30} />
@@ -964,9 +1022,20 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
               ) : groups[dashboard ? tab : 0].length ? (
                 dashboard
                   ? groups[tab].slice(0, 5)
-                  : paged
-                    ? groups[0]
-                    : groups[0].slice(page * 15, page * 15 + 15)
+                  : groupByDate(paged ? rows : rows.slice(page * 15, page * 15 + 15)).map(
+                      (g) => (
+                        <div key={g.key}>
+                          <div className="date-divider">
+                            <span>{g.label}</span>
+                            <span>
+                              {g.bills.length} {t("bills", "બિલ")} ·{" "}
+                              {money(g.bills.reduce((s, b) => s + b.total, 0))}
+                            </span>
+                          </div>
+                          {g.bills.map(renderBillRow)}
+                        </div>
+                      ),
+                    )
               ) : (
                 <Blank>
                   <ReceiptText size={30} />

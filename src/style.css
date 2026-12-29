@@ -2098,3 +2098,16 @@ a.button.primary {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   }
 }
+.date-divider {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-top: 8px;
+  font-size: calc(12.5px * var(--text-scale, 1));
+  font-weight: 600;
+  color: var(--muted, #475569);
+  background: var(--bg, #f1f5f9);
+  border-radius: 8px;
+}
