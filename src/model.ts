@@ -121,6 +121,7 @@ export function summarizeProducts(bills: Bill[]): ProductSummaryRow[] {
   const map = new Map<string, ProductSummaryRow & { billSet: Set<number> }>();
   for (const b of bills) {
     for (const i of b.items) {
+      if (i.unit !== "bag") continue;
       const key = `${i.id}|${i.unit}|${i.rate}`;
       let row = map.get(key);
       if (!row) {

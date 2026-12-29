@@ -707,24 +707,27 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
           sum((item->>'amount')::bigint)::float8 as total,
           count(distinct b.no)::int as bills
         from bills b, jsonb_array_elements(b.items) as item
-        where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours'${summaryPaySql}
+        where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours' and item->>'unit' = 'bag'${summaryPaySql}
         group by item->>'id', item->>'code', item->>'gu', nullif(item->>'weight', '')::int, item->>'unit', (item->>'rate')::float8
         order by (item->>'code') asc, (item->>'unit') asc, (item->>'rate')::float8 desc`,
         [startTs, endTs],
       );
       const totalBags =
-        summaryRows
-          .filter((r) => r.unit === "bag")
-          .reduce((s, r) => s + r.qty, 0) / 1000;
-      const looseSummary = summaryRows.filter((r) => r.unit === "kg");
-      const totalKg = looseSummary.reduce((s, r) => s + r.qty, 0) / 1000;
-      const looseTotal = looseSummary.reduce((s, r) => s + r.total, 0);
-      const [{ looseCount }] = await db.query<{ looseCount: number }>(
-        `select count(distinct b.no)::int as "looseCount"
+        summaryRows.reduce((s, r) => s + r.qty, 0) / 1000;
+      const [looseAgg] = await db.query<{
+        looseCount: number;
+        totalKg: number;
+        looseTotal: number;
+      }>(
+        `select
+          count(distinct b.no)::int as "looseCount",
+          coalesce(sum((it->>'qty')::bigint), 0)::float8 / 1000 as "totalKg",
+          coalesce(sum((it->>'amount')::bigint), 0)::float8 as "looseTotal"
          from bills b, jsonb_array_elements(b.items) as it
          where b.date >= $1 and b.date < $2::timestamptz + interval '24 hours' and it->>'unit' = 'kg'`,
         [startTs, endTs],
       );
+      const { looseCount, totalKg, looseTotal } = looseAgg;
       const rows =
         report === "summary"
           ? []

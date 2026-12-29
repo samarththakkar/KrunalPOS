@@ -33,9 +33,8 @@ export async function exportSales(
       ["Code", 10],
       ["Product Name", 30],
       ["Bag Weight (kg)", 16],
-      ["Unit", 10],
+      ["Qty (Bags)", 14],
       ["Selling Rate INR", 16],
-      ["Total Qty", 14],
       ["Bills", 10],
       ["Total INR", 16],
     ]);
@@ -45,9 +44,8 @@ export async function exportSales(
         r.code,
         safe(r.gu),
         r.weight ? r.weight / 1000 : "",
-        r.unit === "bag" ? "Bag" : "kg",
-        r.rate / 100,
         r.qty / 1000,
+        r.rate / 100,
         r.bills,
         r.total / 100,
       ]);
@@ -55,15 +53,15 @@ export async function exportSales(
       row.height = 21;
     }
     const grand = rows.reduce((sum, r) => sum + r.total, 0);
-    const totalBags = rows.filter((r) => r.unit === "bag").reduce((sum, r) => sum + r.qty, 0) / 1000;
-    const totalKg = rows.filter((r) => r.unit === "kg").reduce((sum, r) => sum + r.qty, 0) / 1000;
-    const uniqueBills = new Set(bills.map((b) => b.no)).size;
+    const totalBags = rows.reduce((sum, r) => sum + r.qty, 0) / 1000;
+    const uniqueBills = new Set(
+      bills.filter((b) => b.items.some((i) => i.unit === "bag")).map((b) => b.no),
+    ).size;
     const totalRow = s.addRow([
       "",
-      `Grand Total (${totalBags} bags, ${totalKg} kg)`,
+      `Grand Total`,
       "",
-      "",
-      "",
+      totalBags,
       "",
       uniqueBills,
       grand / 100,
@@ -88,16 +86,21 @@ export async function exportSales(
       ["Online Payer", 26],
       ["Cashier", 20],
       ["Products", 38],
+      ["Qty (Bags)", 12],
+      ["Weight (kg)", 12],
       ["Online INR", 15],
       ["Cash INR", 14],
       ["Bill Total INR", 15],
     ]);
     const onlineBills = bills.filter((b) => b.online > 0);
     for (const b of onlineBills) {
+      const bags = b.items.filter((i) => i.unit === "bag").reduce((sum, i) => sum + i.qty, 0) / 1000;
+      const kg = b.items.filter((i) => i.unit === "kg").reduce((sum, i) => sum + i.qty, 0) / 1000;
       const summary = b.items
-        .map(
-          (i) =>
-            `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "bag" : "kg"} × ${i.rate / 100}`,
+        .map((i) =>
+          i.unit === "bag"
+            ? `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} bag × ${i.rate / 100}`
+            : `${safe(i.gu)} ${i.qty / 1000} kg × ${i.rate / 100}`,
         )
         .join(", ");
       const row = s.addRow([
@@ -106,6 +109,8 @@ export async function exportSales(
         safe(b.name),
         safe(b.staff),
         summary,
+        bags || "",
+        kg || "",
         b.online / 100,
         b.cash / 100,
         b.total / 100,
@@ -116,12 +121,16 @@ export async function exportSales(
     const totalOnline = onlineBills.reduce((sum, b) => sum + b.online, 0);
     const totalCash = onlineBills.reduce((sum, b) => sum + b.cash, 0);
     const totalAll = onlineBills.reduce((sum, b) => sum + b.total, 0);
+    const totalBags = onlineBills.flatMap((b) => b.items).filter((i) => i.unit === "bag").reduce((sum, i) => sum + i.qty, 0) / 1000;
+    const totalKg = onlineBills.flatMap((b) => b.items).filter((i) => i.unit === "kg").reduce((sum, i) => sum + i.qty, 0) / 1000;
     const totalRow = s.addRow([
       "",
       "",
       "Grand Total",
       "",
       "",
+      totalBags,
+      totalKg,
       totalOnline / 100,
       totalCash / 100,
       totalAll / 100,
@@ -145,16 +154,21 @@ export async function exportSales(
       ["Time IST", 20],
       ["Cashier", 20],
       ["Products", 38],
+      ["Qty (Bags)", 12],
+      ["Weight (kg)", 12],
       ["Cash INR", 15],
       ["Online INR", 14],
       ["Bill Total INR", 15],
     ]);
     const cashBills = bills.filter((b) => b.cash > 0);
     for (const b of cashBills) {
+      const bags = b.items.filter((i) => i.unit === "bag").reduce((sum, i) => sum + i.qty, 0) / 1000;
+      const kg = b.items.filter((i) => i.unit === "kg").reduce((sum, i) => sum + i.qty, 0) / 1000;
       const summary = b.items
-        .map(
-          (i) =>
-            `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} ${i.unit === "bag" ? "bag" : "kg"} × ${i.rate / 100}`,
+        .map((i) =>
+          i.unit === "bag"
+            ? `${safe(i.gu)}${i.weight ? ` (${i.weight / 1000} kg)` : ""} ${i.qty / 1000} bag × ${i.rate / 100}`
+            : `${safe(i.gu)} ${i.qty / 1000} kg × ${i.rate / 100}`,
         )
         .join(", ");
       const row = s.addRow([
@@ -162,6 +176,8 @@ export async function exportSales(
         stamp(b.date),
         safe(b.staff),
         summary,
+        bags || "",
+        kg || "",
         b.cash / 100,
         b.online / 100,
         b.total / 100,
@@ -169,11 +185,15 @@ export async function exportSales(
       row.font = guFont;
       row.height = 21;
     }
+    const totalBags = cashBills.flatMap((b) => b.items).filter((i) => i.unit === "bag").reduce((sum, i) => sum + i.qty, 0) / 1000;
+    const totalKg = cashBills.flatMap((b) => b.items).filter((i) => i.unit === "kg").reduce((sum, i) => sum + i.qty, 0) / 1000;
     const totalRow = s.addRow([
       "",
       "",
       "Grand Total",
       "",
+      totalBags,
+      totalKg,
       cashBills.reduce((sum, b) => sum + b.cash, 0) / 100,
       cashBills.reduce((sum, b) => sum + b.online, 0) / 100,
       cashBills.reduce((sum, b) => sum + b.total, 0) / 100,
@@ -197,7 +217,7 @@ export async function exportSales(
       ["Time IST", 20],
       ["Cashier", 20],
       ["Product Name", 28],
-      ["Qty (kg)", 12],
+      ["Weight (kg)", 12],
       ["Rate / kg INR", 14],
       ["Total INR", 15],
       ["Payment", 12],
@@ -251,9 +271,9 @@ export async function exportSales(
     ["Time IST", 20],
     ["Cashier", 20],
     ["Product Name", 28],
-    ["Bag Weight (kg)", 15],
     ["Unit", 10],
-    ["Quantity", 12],
+    ["Qty (Bags)", 12],
+    ["Weight (kg)", 14],
     ["Price INR", 14],
     ["Item Total INR", 16],
     ["Cash INR", 14],
@@ -275,9 +295,9 @@ export async function exportSales(
       const row = sales.addRow([
         ...a,
         safe(i.gu),
-        i.weight ? i.weight / 1000 : "",
-        i.unit === "bag" ? "Bag" : "kg",
-        i.qty / 1000,
+        i.unit === "bag" ? "Bag" : "Loose kg",
+        i.unit === "bag" ? i.qty / 1000 : "",
+        i.unit === "kg" ? i.qty / 1000 : i.weight ? i.weight / 1000 : "",
         i.rate / 100,
         i.amount / 100,
         idx === 0 ? b.cash / 100 : "",
