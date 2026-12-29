@@ -51,6 +51,8 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
     [dropdownOpen, setDropdownOpen] = useState(false),
     [exporting, setExporting] = useState(false),
     [pdfOpen, setPdfOpen] = useState(false),
+    [pdfBills, setPdfBills] = useState<Bill[] | null>(null),
+    [pdfLoading, setPdfLoading] = useState(false),
     [reportType, setReportType] = useState<ReportType>("bills"),
     [tab, select] = useState(0),
     [page, pg] = useState(0);
@@ -360,6 +362,22 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       setExporting(false);
     }
   }
+  const pdfAllBills = pdfBills ?? rows;
+  const pdfOnlineRows = pdfAllBills.filter((b) => b.online > 0);
+  const pdfCashRows = pdfAllBills.filter((b) => b.cash > 0);
+  const pdfLooseRows = pdfAllBills.filter((b) =>
+    b.items.some((i) => i.unit === "kg"),
+  );
+  const pdfTotal = pdfAllBills.reduce((s, b) => s + b.total, 0);
+  const pdfOnlineTotal = pdfOnlineRows.reduce((s, b) => s + b.online, 0);
+  const pdfCashTotal = pdfCashRows.reduce((s, b) => s + b.cash, 0);
+  const pdfLooseTotal = pdfLooseRows
+    .flatMap((b) => b.items.filter((i) => i.unit === "kg"))
+    .reduce((s, i) => s + i.amount, 0);
+  const pdfTotalKg =
+    pdfLooseRows
+      .flatMap((b) => b.items.filter((i) => i.unit === "kg"))
+      .reduce((s, i) => s + i.qty, 0) / 1000;
   function buildPdfHtml() {
     const chosen = allProducts.filter((p) => selectedProducts.includes(p.id));
     const escHtml = (s: string) =>
@@ -396,7 +414,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
         <tfoot><tr><td colspan="7" style="text-align:right">Grand Total (${totalBills} bills · ${totalBags} bags · ${totalKg} kg)</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>`;
     } else if (reportType === "cash") {
       subtitle = `Cash Payments · ${subtitle}`;
-      const bodyRows = cashRows
+      const bodyRows = pdfCashRows
         .map(
           (b) => `<tr>
             <td>#${b.no}</td>
@@ -416,14 +434,14 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
           </tr>`,
         )
         .join("");
-      const totalOnlineSplit = cashRows.reduce((s, b) => s + b.online, 0);
-      const totalAll = cashRows.reduce((s, b) => s + b.total, 0);
+      const totalOnlineSplit = pdfCashRows.reduce((s, b) => s + b.online, 0);
+      const totalAll = pdfCashRows.reduce((s, b) => s + b.total, 0);
       tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Staff</th><th>Products</th><th style="text-align:right">Cash</th><th style="text-align:right">Online</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${bodyRows}</tbody>
-        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(cashTotal))}</td><td style="text-align:right">${escHtml(money(totalOnlineSplit))}</td><td style="text-align:right">${escHtml(money(totalAll))}</td></tr></tfoot>`;
+        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(pdfCashTotal))}</td><td style="text-align:right">${escHtml(money(totalOnlineSplit))}</td><td style="text-align:right">${escHtml(money(totalAll))}</td></tr></tfoot>`;
     } else if (reportType === "loose") {
       subtitle = `Loose kg Sales · ${subtitle}`;
-      const bodyRows = looseRows
+      const bodyRows = pdfLooseRows
         .flatMap((b) =>
           b.items
             .filter((i) => i.unit === "kg")
@@ -442,10 +460,10 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
         .join("");
       tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Staff</th><th>Product</th><th style="text-align:right">Qty (kg)</th><th style="text-align:right">Rate / kg</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${bodyRows}</tbody>
-        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${totalKg} kg</td><td></td><td style="text-align:right">${escHtml(money(looseTotal))}</td></tr></tfoot>`;
+        <tfoot><tr><td colspan="4" style="text-align:right">Grand Total</td><td style="text-align:right">${pdfTotalKg} kg</td><td></td><td style="text-align:right">${escHtml(money(pdfLooseTotal))}</td></tr></tfoot>`;
     } else if (reportType === "online") {
       subtitle = `Online Payments · ${subtitle}`;
-      const bodyRows = onlineRows
+      const bodyRows = pdfOnlineRows
         .map(
           (b) => `<tr>
             <td>#${b.no}</td>
@@ -466,13 +484,13 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
           </tr>`,
         )
         .join("");
-      const totalCash = onlineRows.reduce((s, b) => s + b.cash, 0);
-      const totalAll = onlineRows.reduce((s, b) => s + b.total, 0);
+      const totalCash = pdfOnlineRows.reduce((s, b) => s + b.cash, 0);
+      const totalAll = pdfOnlineRows.reduce((s, b) => s + b.total, 0);
       tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Payer</th><th>Staff</th><th>Products</th><th style="text-align:right">Online</th><th style="text-align:right">Cash</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${bodyRows}</tbody>
-        <tfoot><tr><td colspan="5" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(onlineTotal))}</td><td style="text-align:right">${escHtml(money(totalCash))}</td><td style="text-align:right">${escHtml(money(totalAll))}</td></tr></tfoot>`;
+        <tfoot><tr><td colspan="5" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(pdfOnlineTotal))}</td><td style="text-align:right">${escHtml(money(totalCash))}</td><td style="text-align:right">${escHtml(money(totalAll))}</td></tr></tfoot>`;
     } else {
-      const bodyRows = rows
+      const bodyRows = pdfAllBills
         .flatMap((b) =>
           b.items.map(
             (i) => `<tr>
@@ -488,10 +506,9 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
           ),
         )
         .join("");
-      const grand = rows.reduce((s, b) => s + b.total, 0);
       tableHtml = `<thead><tr><th>Bill</th><th>Date</th><th>Customer / Staff</th><th>Product Name</th><th>Weight</th><th>Quantity</th><th style="text-align:right">Price</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${bodyRows}</tbody>
-        <tfoot><tr><td colspan="7" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(grand))}</td></tr></tfoot>`;
+        <tfoot><tr><td colspan="7" style="text-align:right">Grand Total</td><td style="text-align:right">${escHtml(money(pdfTotal))}</td></tr></tfoot>`;
     }
     return `<!doctype html><html lang="gu"><head><meta charset="utf-8"/><title>Krunal Sales Report</title>
 <style>
@@ -509,21 +526,35 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   <table>${tableHtml}</table>
 </body></html>`;
   }
-  function exportPdf() {
+  async function exportPdf() {
     const hasRows =
       reportType === "online"
-        ? onlineRows.length > 0
+        ? (paged ? paged.onlineCount : onlineRows.length) > 0
         : reportType === "cash"
-          ? cashRows.length > 0
+          ? (paged ? paged.cashCount : cashRows.length) > 0
           : reportType === "loose"
-            ? looseRows.length > 0
+            ? (paged ? paged.looseCount : looseRows.length) > 0
             : reportType === "summary"
               ? summaryRows.length > 0
-              : rows.length > 0;
+              : totalCount > 0;
     if (!hasRows) {
       notice(t("No sales to export.", "નિકાસ માટે વેચાણ નથી."), "info");
       return;
     }
+    if (paged && reportType !== "summary" && totalCount > rows.length) {
+      setPdfLoading(true);
+      try {
+        const all = await api<Bill[]>(url);
+        setPdfBills(all);
+        setPdfOpen(true);
+      } catch (e) {
+        notice(errorText(e, t), "error");
+      } finally {
+        setPdfLoading(false);
+      }
+      return;
+    }
+    setPdfBills(null);
     setPdfOpen(true);
   }
   function printPdfReport() {
@@ -708,11 +739,11 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             </button>
             <button
               className="primary"
-              disabled={!data}
+              disabled={!data || pdfLoading}
               onClick={exportPdf}
             >
               <Download size={16} />
-              {t("PDF", "PDF")}
+              {pdfLoading ? t("Loading…", "લોડ…") : t("PDF", "PDF")}
             </button>
           </div>
         </div>
@@ -1076,7 +1107,10 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             <button
               type="button"
               className="small"
-              onClick={() => setPdfOpen(false)}
+              onClick={() => {
+                setPdfOpen(false);
+                setPdfBills(null);
+              }}
             >
               <X size={16} />
               {t("Close", "બંધ કરો")}
@@ -1165,7 +1199,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {cashRows.map((b) => (
+                      {pdfCashRows.map((b) => (
                         <tr key={b.no}>
                           <td>
                             <b>
@@ -1192,12 +1226,12 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     <tfoot>
                       <tr>
                         <td className="right">{t("Grand Total", "કુલ રકમ")}</td>
-                        <td className="right">{money(cashTotal)}</td>
+                        <td className="right">{money(pdfCashTotal)}</td>
                         <td className="right">
-                          {money(cashRows.reduce((s, b) => s + b.online, 0))}
+                          {money(pdfCashRows.reduce((s, b) => s + b.online, 0))}
                         </td>
                         <td className="right">
-                          {money(cashRows.reduce((s, b) => s + b.total, 0))}
+                          {money(pdfCashRows.reduce((s, b) => s + b.total, 0))}
                         </td>
                       </tr>
                     </tfoot>
@@ -1213,7 +1247,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {looseRows.flatMap((b) =>
+                      {pdfLooseRows.flatMap((b) =>
                         b.items
                           .filter((i) => i.unit === "kg")
                           .map((i, idx) => (
@@ -1238,10 +1272,10 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     <tfoot>
                       <tr>
                         <td colSpan={2} className="right">
-                          {totalKg} kg
+                          {pdfTotalKg} kg
                         </td>
                         <td className="right">{t("Total", "કુલ")}</td>
-                        <td className="right">{money(looseTotal)}</td>
+                        <td className="right">{money(pdfLooseTotal)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -1256,7 +1290,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {onlineRows.map((b) => (
+                      {pdfOnlineRows.map((b) => (
                         <tr key={b.no}>
                           <td>
                             <b>
@@ -1287,12 +1321,12 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                         <td className="right">
                           {t("Grand Total", "કુલ રકમ")}
                         </td>
-                        <td className="right">{money(onlineTotal)}</td>
+                        <td className="right">{money(pdfOnlineTotal)}</td>
                         <td className="right">
-                          {money(onlineRows.reduce((s, b) => s + b.cash, 0))}
+                          {money(pdfOnlineRows.reduce((s, b) => s + b.cash, 0))}
                         </td>
                         <td className="right">
-                          {money(onlineRows.reduce((s, b) => s + b.total, 0))}
+                          {money(pdfOnlineRows.reduce((s, b) => s + b.total, 0))}
                         </td>
                       </tr>
                     </tfoot>
@@ -1308,7 +1342,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.flatMap((b) =>
+                      {pdfAllBills.flatMap((b) =>
                         b.items.map((i, idx) => (
                           <tr key={`${b.no}-${i.id}-${i.unit}-${idx}`}>
                             <td>
@@ -1337,7 +1371,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                         <td colSpan={3} className="right">
                           {t("Grand Total", "કુલ રકમ")}
                         </td>
-                        <td className="right">{money(total)}</td>
+                        <td className="right">{money(pdfTotal)}</td>
                       </tr>
                     </tfoot>
                   </table>
