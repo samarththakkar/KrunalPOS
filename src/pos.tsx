@@ -145,7 +145,14 @@ export function POS({ visible }: { visible: boolean }) {
     [cashGiven, setCashGiven] = useState(""),
     [confirmClear, setConfirmClear] = useState(false),
     [name, payer] = useState(""),
-    [billDate, setBillDate] = useState(() => day()),
+    [billDate, setBillDate] = useState(() => {
+      const today = day();
+      if (!allowBackdated) return today;
+      const saved = localStorage.getItem("billDate");
+      return saved && /^\d{4}-\d{2}-\d{2}$/.test(saved) && saved <= today
+        ? saved
+        : today;
+    }),
     [msg, err] = useState(""),
     [busy, wait] = useState(false),
     [last, latest] = useState<Bill | null>(null);
@@ -222,6 +229,19 @@ export function POS({ visible }: { visible: boolean }) {
     amount(proposed) > 0;
   const index = cart.findIndex((l) => l.id === p?.id && l.unit === unit);
   useEffect(() => {
+    if (!allowBackdated) {
+      setBillDate(day());
+      localStorage.removeItem("billDate");
+    }
+  }, [allowBackdated]);
+  function updateBillDate(next: string) {
+    const today = day();
+    const clean = next && next <= today ? next : today;
+    setBillDate(clean);
+    if (allowBackdated) localStorage.setItem("billDate", clean);
+    else localStorage.removeItem("billDate");
+  }
+  useEffect(() => {
     inCash("");
     inOnline("");
     setCashGiven("");
@@ -277,7 +297,6 @@ export function POS({ visible }: { visible: boolean }) {
     inOnline("");
     setCashGiven("");
     setConfirmClear(false);
-    setBillDate(day());
     err("");
   }
   useEffect(() => {
@@ -510,7 +529,6 @@ export function POS({ visible }: { visible: boolean }) {
       inOnline("");
       setCashGiven("");
       setConfirmClear(false);
-      setBillDate(day());
       latest(bill);
       notice(
         t(
@@ -580,7 +598,6 @@ export function POS({ visible }: { visible: boolean }) {
               inOnline("");
               setCashGiven("");
               setConfirmClear(false);
-              setBillDate(day());
               err("");
               notice(
                 t(
@@ -877,7 +894,7 @@ export function POS({ visible }: { visible: boolean }) {
                   type="date"
                   max={day()}
                   value={billDate}
-                  onChange={(e) => setBillDate(e.target.value || day())}
+                  onChange={(e) => updateBillDate(e.target.value)}
                 />
                 {billDate !== day() && (
                   <small className="highlight">
