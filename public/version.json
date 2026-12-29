@@ -1,5 +1,5 @@
 {
   "version": "1.0.2",
   "apkUrl": "https://krunalpos-s8ug.onrender.com/KrunalPOS.apk",
-  "notes": "Previous-day bills feature flag, sticky bill date, exact loose kg amount, date-wise reports, and full PDF export."
+  "notes": "Release v1.0.2"
 }
