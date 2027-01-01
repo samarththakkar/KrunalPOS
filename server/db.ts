@@ -1,49 +1,147 @@
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
 export type Query = <T = any>(sql: string, args?: any[]) => Promise<T[]>;
 export type DB = {
   query: Query;
   tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 };
-const schema = `
-CREATE SEQUENCE IF NOT EXISTS user_id_seq;
-CREATE SEQUENCE IF NOT EXISTS product_id_seq;
-CREATE TABLE IF NOT EXISTS users(
- id text primary key default 'usr_' || nextval('user_id_seq')::text, mobile text unique not null, name text not null,
- role text not null check(role in ('owner','cashier')),active boolean not null default true,
- password text not null, session_id text);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS session_id text;
-CREATE TABLE IF NOT EXISTS products(
- id text primary key default 'prd_' || nextval('product_id_seq')::text,code text unique not null,gu text not null,
- weight integer not null default 50000,bag integer not null,kg integer not null,active boolean not null);
-ALTER TABLE products ADD COLUMN IF NOT EXISTS weight integer not null default 50000;
-CREATE TABLE IF NOT EXISTS bills(
- no serial primary key,op text unique not null,uid text not null references users,staff text not null,
- date timestamptz not null default now(), items jsonb not null, total bigint not null,
- cash bigint not null,online bigint not null,name text not null,
- check(total=cash+online and total>0 and cash>=0 and online>=0));
-CREATE INDEX IF NOT EXISTS bill_date ON bills(date);
-CREATE INDEX IF NOT EXISTS bill_staff ON bills(uid,no);
-CREATE TABLE IF NOT EXISTS bill_edits(
- id serial primary key,
- bill_no integer not null references bills(no),
- edited_by text not null,
- edited_at timestamptz not null default now(),
- old_total bigint not null,
- new_total bigint not null,
- old_items jsonb not null,
- new_items jsonb not null,
- old_cash bigint not null default 0,
- new_cash bigint not null default 0,
- old_online bigint not null default 0,
- new_online bigint not null default 0,
- old_name text not null default '',
- new_name text not null default '');
-CREATE INDEX IF NOT EXISTS bill_edits_no ON bill_edits(bill_no, edited_at desc);
-`;
+
+const schema = readFileSync(resolve(process.cwd(), "server/schema-v2.sql"), "utf8");
+
+export const DEFAULT_TENANT_SLUG = "krunal-sales";
+export const DEFAULT_BRANCH_CODE = "MAIN";
+
+export function currentFinancialYear(isoDate?: string) {
+  const d =
+    isoDate ||
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const [y, m] = d.split("-").map(Number);
+  return m >= 4
+    ? `${y}-${String((y + 1) % 100).padStart(2, "0")}`
+    : `${y - 1}-${String(y % 100).padStart(2, "0")}`;
+}
+
+async function seedDefaults(query: Query) {
+  await query(`
+    INSERT INTO pos.plans (code, name, price_monthly_p, price_yearly_p, features, limits)
+    VALUES
+      ('free', 'Free', 0, 0, '{"debt_receipts":false,"purchases":false,"expenses":false,"whatsapp":false}'::jsonb, '{"max_branches":1,"max_users":2}'::jsonb),
+      ('basic', 'Basic', 29900, 299900, '{"debt_receipts":true,"purchases":false,"expenses":true,"whatsapp":true}'::jsonb, '{"max_branches":1,"max_users":5}'::jsonb),
+      ('pro', 'Pro', 59900, 599900, '{"debt_receipts":true,"purchases":true,"expenses":true,"whatsapp":true,"stock":true}'::jsonb, '{"max_branches":5,"max_users":25}'::jsonb)
+    ON CONFLICT (code) DO NOTHING
+  `);
+
+  const [tenant] = await query<{ id: string }>(
+    `INSERT INTO pos.tenants (slug, name, timezone, currency)
+     VALUES ($1, 'Krunal Sales Agency', 'Asia/Kolkata', 'INR')
+     ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
+     RETURNING id`,
+    [DEFAULT_TENANT_SLUG],
+  );
+  const tenantId = tenant.id;
+
+  const existingSub = await query(
+    `SELECT id FROM pos.subscriptions WHERE tenant_id = $1 LIMIT 1`,
+    [tenantId],
+  );
+  if (!existingSub.length) {
+    const [plan] = await query<{ id: string }>(
+      `SELECT id FROM pos.plans WHERE code = 'pro'`,
+    );
+    await query(
+      `INSERT INTO pos.subscriptions (tenant_id, plan_id, status) VALUES ($1, $2, 'active')`,
+      [tenantId, plan.id],
+    );
+  }
+
+  const [branch] = await query<{ id: string }>(
+    `INSERT INTO pos.branches (tenant_id, code, name)
+     VALUES ($1, $2, 'Main Counter')
+     ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
+     RETURNING id`,
+    [tenantId, DEFAULT_BRANCH_CODE],
+  );
+  const branchId = branch.id;
+
+  for (const [k, v] of [
+    ["receipt_width_mm", 76],
+    ["bill_number_format", "fy"],
+    ["allow_backdated_bills", false],
+    ["separate_loose_billing", true],
+  ] as const) {
+    await query(
+      `INSERT INTO pos.tenant_settings (tenant_id, setting_key, setting_value)
+       VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (tenant_id, setting_key) DO NOTHING`,
+      [tenantId, k, JSON.stringify(v)],
+    );
+  }
+
+  for (const [code, en, gu, scale] of [
+    ["bag", "Bag", "થેલી", 0],
+    ["kg", "kg", "કિલો", 3],
+  ] as const) {
+    await query(
+      `INSERT INTO pos.units (tenant_id, code, label_en, label_local, precision_scale)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (tenant_id, code) DO NOTHING`,
+      [tenantId, code, en, gu, scale],
+    );
+  }
+
+  for (const [code, name, type, isDefault, isActive] of [
+    ["cash", "Cash", "cash", true, true],
+    ["paytm", "Paytm", "upi", false, true],
+    ["hdfc", "HDFC Bank", "bank", false, true],
+    ["online_legacy", "Online (Legacy)", "upi", false, false],
+  ] as const) {
+    await query(
+      `INSERT INTO pos.payment_methods (tenant_id, code, name, method_type, is_default, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (tenant_id, code) DO NOTHING`,
+      [tenantId, code, name, type, isDefault, isActive],
+    );
+  }
+
+  for (const name of [
+    "Hamali",
+    "Transport",
+    "Electricity",
+    "Staff / Tea",
+    "Rent",
+    "Salary",
+    "Other",
+  ]) {
+    await query(
+      `INSERT INTO pos.expense_categories (tenant_id, name)
+       VALUES ($1, $2)
+       ON CONFLICT (tenant_id, name) DO NOTHING`,
+      [tenantId, name],
+    );
+  }
+
+  const fy = currentFinancialYear();
+  for (const [docType, prefix] of [
+    ["standard", ""],
+    ["loose", "L-"],
+    ["return", "RET-"],
+    ["receipt", "RCP-"],
+    ["purchase", "PUR-"],
+    ["expense", "EXP-"],
+  ] as const) {
+    await query(
+      `INSERT INTO pos.number_series (tenant_id, branch_id, doc_type, financial_year, prefix, last_no)
+       VALUES ($1, $2, $3, $4, $5, 0)
+       ON CONFLICT (tenant_id, branch_id, doc_type, financial_year) DO NOTHING`,
+      [tenantId, branchId, docType, fy, prefix],
+    );
+  }
+}
+
 export async function connect(
   url = process.env.DATABASE_URL,
   folder = process.env.DATA_DIR || "data",
@@ -53,7 +151,6 @@ export async function connect(
 ): Promise<DB> {
   if (url) {
     if (unpooledUrl) {
-      // Run DDL/schema initialization on the direct (unpooled) connection per Neon best practices.
       const client = new pg.Client({
         connectionString: unpooledUrl,
         connectionTimeoutMillis: 30000,
@@ -61,6 +158,7 @@ export async function connect(
       await client.connect();
       try {
         await client.query(schema);
+        await seedDefaults(async (s, a) => (await client.query(s, a)).rows);
       } finally {
         await client.end();
       }
@@ -74,7 +172,10 @@ export async function connect(
     pool.on("error", (err) => {
       console.error("Postgres pool error", err.message);
     });
-    if (!unpooledUrl) await pool.query(schema);
+    if (!unpooledUrl) {
+      await pool.query(schema);
+      await seedDefaults(async (s, a) => (await pool.query(s, a)).rows);
+    }
     return {
       query: async (sql, args) => (await pool.query(sql, args)).rows,
       close: () => pool.end(),
@@ -101,6 +202,7 @@ export async function connect(
     mkdirSync(resolve(folder), { recursive: true, mode: 0o700 });
   const db = new PGlite(folder);
   await db.exec(schema);
+  await seedDefaults(async <T>(s: string, a?: any[]) => (await db.query<T>(s, a)).rows);
   return {
     query: async <T>(s: string, a?: any[]) => (await db.query<T>(s, a)).rows,
     tx: (fn) =>

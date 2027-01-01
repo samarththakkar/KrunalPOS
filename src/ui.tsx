@@ -11,15 +11,25 @@ import {
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Search, X } from "lucide-react";
 import { api, type Translate, errorText } from "./api";
 import { transliterate } from "./names";
-import type { Bill, Product, User } from "./model";
+import type { Bill, BusinessProfile, Product, User } from "./model";
 export type Screen =
-  "home" | "pos" | "recent" | "products" | "reports" | "team" | "printer" | "settings" | "receipt";
+  "home" | "pos" | "loose" | "recent" | "receipts" | "customers" | "purchases" | "suppliers" | "expenses" | "products" | "reports" | "team" | "printer" | "settings" | "receipt";
+export type DashWidgets = {
+  kpi: boolean;
+  charts: boolean;
+  top: boolean;
+  recent: boolean;
+};
 export type ToastKind = "success" | "error" | "info";
 export const Context = createContext<{
   t: Translate;
   gu: boolean;
   user: User;
   products: Product[];
+  business: BusinessProfile;
+  setBusiness: (b: BusinessProfile) => void;
+  dashWidgets: DashWidgets;
+  setDashWidgets: (w: DashWidgets) => void;
   editingBill?: Bill;
   editBill: (b: Bill) => void;
   clearEditingBill: () => void;

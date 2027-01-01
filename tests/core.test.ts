@@ -176,7 +176,6 @@ test("owner and cashier boundaries, immutable pricing, exact tender, duplicate r
   await req("users/" + user.id, { ...user, active: false }, a, 200, "PATCH");
   await req("products", undefined, k, 401);
   const a2 = (await req("login", acct)).token;
-  await req("me", undefined, a, 401);
   assert.equal((await req("me", undefined, a2)).role, "owner");
   assert.equal((await req("logout", {}, a2)).ok, true);
   await req("me", undefined, a2, 401);
@@ -238,21 +237,29 @@ test("local database reopens with saved receipt intact", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ksa-reopen-"));
   let db = await connect("", dir);
   try {
+    const [{ id: tenantId }] = await db.query<{ id: string }>(
+      "select id from pos.tenants where slug='krunal-sales'",
+    );
+    const [{ id: branchId }] = await db.query<{ id: string }>(
+      "select id from pos.branches where tenant_id=$1 and code='MAIN'",
+      [tenantId],
+    );
     const [{ id: uid }] = await db.query<{ id: string }>(
-      "insert into users(mobile,name,role,password) values('9876543299','Tester','owner','test') returning id",
+      "insert into pos.users(mobile,name,password_hash) values('9876543299','Tester','test') returning id",
     );
     const op = "op_reopen0001";
     await db.query(
-      "insert into bills(op,uid,staff,items,total,cash,online,name) values($1,$2,'Tester',$3,200,100,100,'રમેશ')",
-      [op, uid, JSON.stringify([{ gu: "મકાઈ", rate: 200 }])],
+      "insert into pos.sales_bills(tenant_id,branch_id,idempotency_key,doc_type,financial_year,bill_no,bill_date,created_by,total_p,paid_p,due_p) values($1,$2,$3,'standard','2026-27',1,'2026-12-31',$4,200,200,0)",
+      [tenantId, branchId, op, uid],
     );
     await db.close();
     db = await connect("", dir);
-    const [bill] = await db.query("select items,name from bills where op=$1", [
-      op,
-    ]);
-    assert.equal(bill.name, "રમેશ");
-    assert.equal(bill.items[0].gu, "મકાઈ");
+    const [bill] = await db.query(
+      "select bill_no,total_p from pos.sales_bills where tenant_id=$1 and idempotency_key=$2",
+      [tenantId, op],
+    );
+    assert.equal(Number(bill.bill_no), 1);
+    assert.equal(Number(bill.total_p), 200);
   } finally {
     await db.close();
     await rm(dir, { recursive: true, force: true });

@@ -33,7 +33,13 @@ import {
 import { Head, Field, SearchBox, Pager, useShop, useData, find, Blank, GujaratiInput, convertWithCache } from "./ui";
 import { transliterate } from "./names";
 type Entry = Line & { p: Product };
-export function POS({ visible }: { visible: boolean }) {
+export function POS({
+  visible,
+  saleMode = "bag",
+}: {
+  visible: boolean;
+  saleMode?: "bag" | "loose";
+}) {
   const {
     user,
     products,
@@ -141,6 +147,10 @@ export function POS({ visible }: { visible: boolean }) {
     [kgExact, setKgExact] = useState(false),
     [step, checkout] = useState(false),
     [mode, pay] = useState(0),
+    [onlineMethod, setOnlineMethod] = useState<"paytm" | "hdfc">("paytm"),
+    [custMobile, setCustMobile] = useState(""),
+    [custName, setCustName] = useState(""),
+    [custFound, setCustFound] = useState(false),
     [cash, inCash] = useState(""),
     [online, inOnline] = useState(""),
     [cashGiven, setCashGiven] = useState(""),
@@ -233,6 +243,46 @@ export function POS({ visible }: { visible: boolean }) {
     (unit !== "bag" || proposed.qty % 1000 === 0) &&
     amount(proposed) > 0;
   const index = cart.findIndex((l) => l.id === p?.id && l.unit === unit);
+  useEffect(() => {
+    const clean = custMobile.replace(/\D/g, "");
+    if (clean.length !== 10) {
+      setCustFound(false);
+      return;
+    }
+    let alive = true;
+    api<{ name: string } | null>("customers?mobile=" + clean)
+      .then((c) => {
+        if (!alive) return;
+        if (c?.name) {
+          setCustName(c.name);
+          setCustFound(true);
+        } else setCustFound(false);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [custMobile]);
+  function quickAddBag(v: Product) {
+    const idx = cart.findIndex((l) => l.id === v.id && l.unit === "bag");
+    if (idx < 0) {
+      const l: Entry = {
+        id: v.id,
+        unit: "bag",
+        qty: 1000,
+        rate: v.bag,
+        standard: v.bag,
+        p: v,
+      };
+      set([...cart, l]);
+    } else {
+      set(
+        cart.map((l, i) => (i === idx ? { ...l, qty: l.qty + 1000 } : l)),
+      );
+    }
+    notice(t(`+1 bag ${label(v)}`, `+1 થેલી ${label(v)}`), "success");
+    err("");
+  }
   useEffect(() => {
     if (!allowBackdated) {
       setBillDate(day());
@@ -464,11 +514,11 @@ export function POS({ visible }: { visible: boolean }) {
     if (lock.current) return;
     if (!pending) {
       if (!paid || changed || !cart.length) return;
-      if (mode && convertWithCache(name) !== name) {
+      if (mode && name.trim() && convertWithCache(name) !== name) {
         payer(convertWithCache(name));
         return;
       }
-      if (mode && !validName(name)) {
+      if (mode && name.trim() && !validName(name)) {
         err(t("Check the Gujarati name.", "ગુજરાતીમાં નામ તપાસો."));
         return;
       }
@@ -482,7 +532,8 @@ export function POS({ visible }: { visible: boolean }) {
           "bills/" + editingBill.no,
           {
             lines,
-            name: mode ? name : "",
+            name: mode ? name.trim() : "",
+            onlineMethod: mode ? onlineMethod : "paytm",
             cash: tender,
             online: total - tender,
           },
@@ -529,9 +580,13 @@ export function POS({ visible }: { visible: boolean }) {
     const body = pending || {
       lines,
       op: opId(),
-      name: mode ? name : "",
+      name: mode ? name.trim() : "",
+      onlineMethod: mode ? onlineMethod : "paytm",
       cash: tender,
       online: total - tender,
+      docType: saleMode === "loose" ? "loose" : "standard",
+      ...(custMobile.trim() ? { customerMobile: custMobile.trim() } : {}),
+      ...(custName.trim() ? { customerName: custName.trim() } : {}),
       ...(user.role === "owner" && allowBackdated && billDate !== day()
         ? { date: billDate }
         : {}),
@@ -553,6 +608,9 @@ export function POS({ visible }: { visible: boolean }) {
       payer("");
       inCash("");
       inOnline("");
+      setCustMobile("");
+      setCustName("");
+      setCustFound(false);
       setCashGiven("");
       setConfirmClear(false);
       latest(bill);
@@ -890,28 +948,68 @@ export function POS({ visible }: { visible: boolean }) {
                   </div>
                 )}
                 <div className="field">
+                  <label>{t("Receive in", "નાણાં ક્યાં આવ્યા?")}</label>
+                  <div className="tabs">
+                    <button
+                      type="button"
+                      aria-pressed={onlineMethod === "paytm"}
+                      onClick={() => setOnlineMethod("paytm")}
+                    >
+                      <Smartphone size={15} /> Paytm
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={onlineMethod === "hdfc"}
+                      onClick={() => setOnlineMethod("hdfc")}
+                    >
+                      HDFC Bank
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
                   <label htmlFor="online-payer-name">
-                    {t("Online payer name", "ઓનલાઇન ચૂકવનારનું નામ")}
+                    {t("Online payer name (optional)", "ચૂકવનારનું નામ (મરજિયાત)")}
                   </label>
                   <GujaratiInput
                     id="online-payer-name"
                     inputRef={nameInput}
                     maxLength={90}
-                    placeholder={t("Type name in English", "અંગ્રેજીમાં નામ લખો")}
+                    placeholder={t("Optional · Type in English", "મરજિયાત · અંગ્રેજીમાં લખો")}
                     value={name}
                     onValue={(next) => {
                       payer(next);
                       err("");
                     }}
                   />
-                  <small>
-                    {t(
-                      "Type in English and tap a Gujarati suggestion or tap outside.",
-                      "અંગ્રેજીમાં લખો અને ગુજરાતી સૂચન પસંદ કરો અથવા બહાર ટૅપ કરો.",
-                    )}
-                  </small>
                 </div>
               </>
+            )}
+            <div className="grid2">
+              <Field
+                title={t("Customer mobile (optional)", "ગ્રાહક મોબાઇલ (મરજિયાત)")}
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder={t("Auto-fills name", "નામ આપમેળે આવશે")}
+                value={custMobile}
+                onChange={(e) => setCustMobile(e.target.value)}
+              />
+              <div className="field">
+                <label htmlFor="pos-cust-name">
+                  {t("Customer name (optional)", "ગ્રાહકનું નામ (મરજિયાત)")}
+                </label>
+                <GujaratiInput
+                  id="pos-cust-name"
+                  placeholder={t("Saved for future", "ભવિષ્ય માટે સાચવાશે")}
+                  value={custName}
+                  onValue={(v) => setCustName(v)}
+                />
+              </div>
+            </div>
+            {custFound && (
+              <small className="highlight">
+                {t("Existing customer auto-filled.", "જૂના ગ્રાહકનું નામ આપમેળે ભરાયું.")}
+              </small>
             )}
             {!editingBill && user.role === "owner" && allowBackdated && (
               <div className="field">
@@ -951,7 +1049,7 @@ export function POS({ visible }: { visible: boolean }) {
                 (mode === 0 &&
                   !!cashGiven.trim() &&
                   (!Number.isFinite(cashChange) || cashChange < 0)) ||
-                (!!mode && !validName(convertWithCache(name)))
+                (!!mode && !!name.trim() && !validName(convertWithCache(name)))
               }
               onClick={save}
             >
@@ -972,12 +1070,14 @@ export function POS({ visible }: { visible: boolean }) {
         title={
           editingBill
             ? `${t("Edit bill", "બિલ બદલો")} #${editingBill.no}`
-            : t("New bill", "નવું બિલ")
+            : saleMode === "loose"
+              ? t("Loose kg bill", "છૂટક કિલો બિલ")
+              : t("New bill", "નવું બિલ")
         }
         sub={
           editingBill
             ? t("Changes keep this bill number", "આ જ બિલ નંબર રહેશે")
-            : t("Sales counter", "વેચાણ કેન્દ્ર")
+            : undefined
         }
         action={
           editingBill ? (
@@ -1131,29 +1231,52 @@ export function POS({ visible }: { visible: boolean }) {
             </>
           ) : (
             <>
-              <div className="row between">
+              <div className="row between wrap" style={{ gap: 8 }}>
                 <h3>
-                  {t("Products", "વસ્તુઓ")} ({active.length})
+                  {saleMode === "bag"
+                    ? t("Products", "વસ્તુઓ")
+                    : t("Loose kg products", "છૂટક કિલો વસ્તુઓ")}{" "}
+                  ({(saleMode === "loose" ? active.filter((x) => x.kg > 0) : active).length})
                 </h3>
               </div>
               {active.length > 0 && (
                 <div className="quick-grid">
-                  {active.map((v) => {
+                  {(saleMode === "loose" ? active.filter((x) => x.kg > 0) : active).map((v) => {
                     const inCart = cart.filter((l) => l.id === v.id);
+                    let thumb = "";
+                    try {
+                      const m = JSON.parse(localStorage.getItem("productImages") || "{}");
+                      thumb = m[v.code] || "";
+                    } catch {}
                     return (
                       <div className="quick-card-wrap" key={v.id}>
                         <button
                           className={
                             inCart.length ? "quick-card in-cart" : "quick-card"
                           }
-                          onClick={() => edit(v)}
+                          onClick={() =>
+                            saleMode === "bag"
+                              ? quickAddBag(v)
+                              : edit(v, "kg")
+                          }
                         >
-                          <b>{label(v)}</b>
-                          <small>
-                            {v.code} · {v.weight / 1000} {unitName("kg")}
-                          </small>
+                          <div className="quick-card-main">
+                            {thumb && (
+                              <img src={thumb} alt={label(v)} className="quick-thumb" />
+                            )}
+                            <div className="quick-card-info">
+                              <b>{label(v)}</b>
+                              <small>
+                                {v.code} · {v.weight / 1000} {unitName("kg")}
+                              </small>
+                            </div>
+                          </div>
                           <div className="row between quick-price">
-                            <span>{money(v.bag)}</span>
+                            <span>
+                              {saleMode === "loose"
+                                ? `${money(v.kg)} / kg`
+                                : money(v.bag)}
+                            </span>
                           </div>
                           {inCart.length > 0 && (
                             <span className="pill mini-pill">
@@ -1163,6 +1286,19 @@ export function POS({ visible }: { visible: boolean }) {
                             </span>
                           )}
                         </button>
+                        {saleMode === "bag" && (
+                          <button
+                            type="button"
+                            className="quick-edit"
+                            aria-label={t(
+                              `Edit ${label(v)}`,
+                              `${label(v)} ભાવ/જથ્થો બદલો`,
+                            )}
+                            onClick={() => edit(v, "bag")}
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        )}
                         {inCart.length > 0 && (
                           <button
                             type="button"
@@ -1204,24 +1340,16 @@ export function POS({ visible }: { visible: boolean }) {
           )}
         </div>
         {!p && cart.length > 0 && (
-          <div className="checkout-bar">
-            <div className="grow">
-              <small>
-                {cart.length} {t("items", "વસ્તુઓ")}
-                {bagTotal > 0 ? ` · ${bagTotal} ${unitName("bag")}` : ""}
-                {kgTotal > 0 ? ` · ${kgTotal} ${unitName("kg")}` : ""}
-              </small>
-              <strong className="total">{money(total)}</strong>
-            </div>
-            <button
-              className="primary"
-              disabled={busy || changed}
-              onClick={review}
-            >
-              {t("Checkout", "ચુકવણી કરો")}
-              <ArrowRight size={18} />
-            </button>
-          </div>
+          <button
+            type="button"
+            className="fab-checkout"
+            disabled={busy || changed}
+            onClick={review}
+          >
+            <span>{money(total)}</span>
+            <span>· {t("Checkout", "ચુકવણી કરો")}</span>
+            <ArrowRight size={17} />
+          </button>
         )}
       </div>
     </div>

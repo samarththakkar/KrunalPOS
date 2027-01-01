@@ -10,6 +10,8 @@ import {
   Pencil,
   RefreshCw,
   Wifi,
+  MessageCircle,
+  Trash2,
 } from "lucide-react";
 import { Head, useShop, Field } from "./ui";
 import { api, native, type Translate } from "./api";
@@ -605,10 +607,68 @@ function Output({ bill, back }: { bill?: Bill; back?: () => void }) {
           )}
           {!settings && bill && (
             <div className="stack">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const itemsText = bill.items
+                    .map(
+                      (i) =>
+                        `• ${i.gu}: ${i.qty / 1000} ${i.unit === "bag" ? "bag" : "kg"} × ${money(i.rate)} = ${money(i.amount)}`,
+                    )
+                    .join("\n");
+                  const text = [
+                    `*Bill #${bill.no}*`,
+                    `Date: ${stamp(bill.date)}`,
+                    itemsText,
+                    `Total: ${money(bill.total)}`,
+                    bill.cash > 0 ? `Cash: ${money(bill.cash)}` : "",
+                    bill.online > 0 ? `Online: ${money(bill.online)}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  const mob = (bill.customerMobile || "").replace(/\D/g, "");
+                  window.open(
+                    `https://wa.me/${mob.length === 10 ? "91" + mob : ""}?text=${encodeURIComponent(text)}`,
+                    "_blank",
+                  );
+                }}
+              >
+                <MessageCircle size={16} />
+                {t("Send on WhatsApp", "WhatsApp પર મોકલો")}
+              </button>
               {(owner || bill.staffId === user.id) && (
                 <button disabled={busy} onClick={() => editBill(bill)}>
                   <Pencil size={16} />
                   {t("Edit bill", "બિલ બદલો")} #{bill.no}
+                </button>
+              )}
+              {owner && (
+                <button
+                  type="button"
+                  className="danger-outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    const okCancel = window.confirm(
+                      t(
+                        `Cancel / delete Bill #${bill.no}? It will be hidden from all reports and logged in audit history.`,
+                        `બિલ #${bill.no} રદ / ડિલીટ કરવું છે? તે બધા અહેવાલમાંથી છુપાઈ જશે.`,
+                      ),
+                    );
+                    if (!okCancel) return;
+                    const reason =
+                      window.prompt(
+                        t("Reason (optional)", "કારણ (મરજિયાત)"),
+                        "",
+                      ) || "";
+                    try {
+                      await api(`bills/${bill.no}/cancel`, { reason });
+                      go("pos");
+                    } catch {}
+                  }}
+                >
+                  <Trash2 size={16} />
+                  {t("Delete bill", "બિલ ડિલીટ કરો")} #{bill.no}
                 </button>
               )}
               <button

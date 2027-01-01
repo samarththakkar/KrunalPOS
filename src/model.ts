@@ -28,8 +28,20 @@ export type Item = Line & {
   weight?: number;
   amount: number;
 };
-export type Payment = { cash: number; online: number; name: string };
-export type RequestBill = Payment & { op: string; lines: Line[]; date?: string };
+export type Payment = {
+  cash: number;
+  online: number;
+  onlineMethod?: "paytm" | "hdfc";
+  name: string;
+};
+export type RequestBill = Payment & {
+  op: string;
+  lines: Line[];
+  date?: string;
+  docType?: "standard" | "loose";
+  customerMobile?: string;
+  customerName?: string;
+};
 export type Bill = Payment & {
   op: string;
   no: number;
@@ -38,6 +50,32 @@ export type Bill = Payment & {
   staffId: string;
   total: number;
   items: Item[];
+  customerMobile?: string;
+  customerName?: string;
+  status?: "posted" | "cancelled";
+};
+export type DebtReceipt = {
+  id: string;
+  fy: string;
+  no: number;
+  date: string;
+  amount: number;
+  note: string | null;
+  status: string;
+  customerName: string;
+  customerMobile: string | null;
+  receivedBy: string;
+  method: "cash" | "paytm" | "hdfc";
+  methodName: string;
+};
+export type BusinessProfile = {
+  name: string;
+  nameGu: string;
+  tagline: string;
+  taglineGu: string;
+  phone: string;
+  marginPct: number;
+  logoUrl?: string;
 };
 export const money = (p: number) =>
   "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });

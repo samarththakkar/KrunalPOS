@@ -17,6 +17,8 @@ import {
   Layers,
   RefreshCw,
 } from "lucide-react";
+import { HorizontalBars } from "./charts";
+import { uploadImage } from "./upload";
 import {
   Head,
   Field,
@@ -44,7 +46,7 @@ import {
   summarizeProducts,
 } from "./model";
 export function Owner({ dashboard = false }: { dashboard?: boolean }) {
-  const { products: allProducts, t, gu, go, show, notice } = useShop();
+  const { products: allProducts, dashWidgets, t, gu, go, show, notice } = useShop();
   const [from, start] = useState(day()),
     [to, end] = useState(day()),
     [selectedProducts, setSelectedProducts] = useState<string[]>([]),
@@ -650,42 +652,58 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
   }
   return (
     <>
-      <Head
-        title={
-          dashboard
-            ? t("Sales overview", "વેચાણ સારાંશ")
-            : t("Sales reports", "વેચાણ અહેવાલ")
-        }
-        sub={dashboard ? dayLabel(day()) : t("Owner", "માલિક")}
-        action={
-          dashboard ? (
-            <button className="accent" onClick={() => go("pos")}>
-              <Plus size={18} />
-              {t("New bill", "નવું બિલ")}
-            </button>
-          ) : (
-            <button onClick={reload} className="icon">
-              <RefreshCw size={18} />
-            </button>
-          )
-        }
-      />
+      {dashboard ? (
+        <div className="dash-datebar">
+          <div className="dash-daterow">
+            <input
+              type="date"
+              aria-label={t("From date", "શરૂઆત")}
+              value={from}
+              max={to}
+              onChange={(e) => e.target.value && start(e.target.value)}
+            />
+            <span style={{ color: "#64748b", fontSize: 13 }}>→</span>
+            <input
+              type="date"
+              aria-label={t("To date", "અંત")}
+              value={to}
+              min={from}
+              max={day()}
+              onChange={(e) => e.target.value && end(e.target.value)}
+            />
+          </div>
+          <button type="button" className="icon" onClick={reload} aria-label={t("Refresh", "ફરી લોડ")}>
+            <RefreshCw size={16} />
+          </button>
+        </div>
+      ) : (
+        <div className="report-head-row">
+          <h1>{t("Sales reports", "વેચાણ અહેવાલ")}</h1>
+          <button onClick={reload} className="icon" aria-label={t("Refresh", "ફરી લોડ")}>
+            <RefreshCw size={17} />
+          </button>
+        </div>
+      )}
       {!dashboard && (
         <div className="panel stack">
-          <div className="grid2 report-dates">
-            <Field
-              title={t("From", "શરૂઆત")}
+          <div className="report-dates-compact">
+            <input
               type="date"
+              aria-label={t("From", "શરૂઆત")}
               value={from}
+              max={to}
               onChange={(e) => {
                 start(e.target.value);
                 pg(0);
               }}
             />
-            <Field
-              title={t("To", "અંત")}
+            <span style={{ color: "#64748b", fontSize: 13 }}>→</span>
+            <input
               type="date"
+              aria-label={t("To", "અંત")}
               value={to}
+              min={from}
+              max={day()}
               onChange={(e) => {
                 end(e.target.value);
                 pg(0);
@@ -811,7 +829,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
       )}
       {wait || (
         <>
-          {dashboard && (
+          {dashboard && dashWidgets.kpi && (
           <div className="overview">
             <div className="hero">
               <img src="/fields.svg" alt="" />
@@ -866,7 +884,6 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
                     .filter((i) => i.unit === "kg")
                     .reduce((a, i) => a + i.qty, 0) / 1000,
                 ],
-                [PencilIcon, t("Rate changes", "બદલેલા ભાવ"), overrides.length],
               ].map(([Icon, title, n]: any) => (
                 <div key={title}>
                   <Icon size={17} />
@@ -877,6 +894,29 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
             </div>
           </div>
           )}
+          {dashboard && dashWidgets.top && (
+            <div className="panel stack">
+              <h3>{t("Top products", "ટોચની વસ્તુઓ")}</h3>
+              {summaryRows.length ? (
+                <HorizontalBars
+                  rows={summaryRows
+                    .slice()
+                    .sort((a, b) => b.total - a.total)
+                    .slice(0, 5)
+                    .map((r) => ({
+                      label: r.gu,
+                      sub: `${r.qty / 1000} bags`,
+                      value: r.total,
+                      color: "#14284b",
+                    }))}
+                  formatVal={money}
+                />
+              ) : (
+                <small>{t("No sales yet.", "હજી વેચાણ નથી.")}</small>
+              )}
+            </div>
+          )}
+          {(!dashboard || dashWidgets.recent) && (
           <div className="panel">
             {dashboard ? (
               <div className="row between">
@@ -1164,6 +1204,7 @@ export function Owner({ dashboard = false }: { dashboard?: boolean }) {
               />
             )}
           </div>
+          )}
           {dashboard && (
             <div className="grid2">
               <button onClick={() => go("products")}>
@@ -1475,7 +1516,6 @@ import { Pencil as PencilIcon } from "lucide-react";
 export function Products() {
   const { t, gu, products, refresh, notice } = useShop();
   const [q, query] = useState(""),
-    [pg, page] = useState(0),
     [editing, edit] = useState<Product | null>(),
     [bulk, mode] = useState(false),
     [rates, update] = useState<Record<string, string>>({}),
@@ -1562,12 +1602,11 @@ export function Products() {
             value={q}
             onChange={(v) => {
               query(v);
-              page(0);
             }}
           />
         </div>
-        <div className="scroll-panel products-scroll">
-          {all.slice(pg * 12, pg * 12 + 12).map((p) =>
+        <div className="products-scroll">
+          {all.map((p) =>
             bulk ? (
               <div key={p.id} className="list rategrid">
                 <b>
@@ -1613,7 +1652,6 @@ export function Products() {
             <Blank>{t("No products found", "વસ્તુ મળી નથી")}</Blank>
           )}
         </div>
-        <Pager n={Math.ceil(all.length / 12)} page={pg} set={page} />
       </div>
     </div>
   );
@@ -1628,6 +1666,24 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
       0,
     ) + 1,
   ).padStart(3, "0");
+  const imgKey = p ? p.code : nextCode;
+  const [imgUrl, setImgUrl] = useState<string>(() => {
+    try {
+      const m = JSON.parse(localStorage.getItem("productImages") || "{}");
+      return m[imgKey] || "";
+    } catch {
+      return "";
+    }
+  });
+  function saveLocalImg(url: string) {
+    setImgUrl(url);
+    try {
+      const m = JSON.parse(localStorage.getItem("productImages") || "{}");
+      if (url) m[imgKey] = url;
+      else delete m[imgKey];
+      localStorage.setItem("productImages", JSON.stringify(m));
+    } catch {}
+  }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -1664,17 +1720,55 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
             title={t("Code (auto)", "કોડ (ઓટો)")}
             name="code"
             value={p ? p.code : nextCode}
+            disabled
             readOnly
           />
           <Field
-            title={t("Bag weight (kg)", "થેલીનું વજન (કિલો)")}
+            title={t("Weight (kg)", "વજન (કિલો)")}
             name="weight"
             inputMode="decimal"
             maxLength={12}
             required
-            placeholder={t("e.g. 50", "દા.ત. 50")}
+            placeholder="50"
             defaultValue={p ? String(p.weight / 1000) : "50"}
           />
+          <div className="span2 row" style={{ gap: 12, alignItems: "center" }}>
+            {imgUrl ? (
+              <img
+                src={imgUrl}
+                alt={guName || "Product"}
+                style={{ width: 56, height: 56, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)" }}
+              />
+            ) : (
+              <div style={{ width: 56, height: 56, borderRadius: 10, border: "1px dashed var(--border)", display: "grid", placeItems: "center", color: "var(--muted)" }}>
+                <Package size={22} />
+              </div>
+            )}
+            <label className="button small" style={{ cursor: "pointer" }}>
+              {t("Upload photo", "ફોટો અપલોડ")}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const url = await uploadImage(file);
+                    saveLocalImg(url);
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : t("Image upload failed.", "ફોટો અપલોડ થયો નથી.");
+                    notice(msg, "error");
+                  }
+                }}
+              />
+            </label>
+            {imgUrl && (
+              <button type="button" className="small" onClick={() => saveLocalImg("")}>
+                {t("Remove", "કાઢો")}
+              </button>
+            )}
+          </div>
           <div className="span2 field">
             <label htmlFor="product-gu-name">
               {t("Product name (Gujarati)", "વસ્તુનું નામ (ગુજરાતી)")}
