@@ -1676,6 +1676,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
       return "";
     }
   });
+  const [uploadingImg, setUploadingImg] = useState(false);
   function saveLocalImg(url: string) {
     setImgUrl(url);
     try {
@@ -1684,6 +1685,31 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
       else delete m[imgKey];
       localStorage.setItem("productImages", JSON.stringify(m));
     } catch {}
+  }
+  async function savePhoto(url: string) {
+    saveLocalImg(url);
+    if (!p) return;
+    try {
+      await api("products", {
+        id: p.id,
+        code: p.code,
+        gu: p.gu,
+        weight: p.weight,
+        active: p.active,
+        bag: p.bag,
+        kg: p.kg,
+        imageUrl: url,
+      });
+      await refresh();
+      notice(
+        url
+          ? t("Photo saved to all devices.", "ફોટો બધા ડિવાઇસમાં સેવ થયો.")
+          : t("Photo removed.", "ફોટો કાઢ્યો."),
+        "success",
+      );
+    } catch (err) {
+      notice(errorText(err, t), "error");
+    }
   }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1746,27 +1772,31 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
                 <Package size={22} />
               </div>
             )}
-            <label className="button small" style={{ cursor: "pointer" }}>
-              {t("Upload photo", "ફોટો અપલોડ")}
+            <label className="button small" style={{ cursor: uploadingImg ? "wait" : "pointer" }}>
+              {uploadingImg ? t("Uploading…", "અપલોડ…") : t("Upload photo", "ફોટો અપલોડ")}
               <input
                 type="file"
                 accept="image/*"
                 hidden
+                disabled={uploadingImg}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  setUploadingImg(true);
                   try {
                     const url = await uploadImage(file);
-                    saveLocalImg(url);
+                    await savePhoto(url);
                   } catch (err) {
                     const msg = err instanceof Error ? err.message : t("Image upload failed.", "ફોટો અપલોડ થયો નથી.");
                     notice(msg, "error");
+                  } finally {
+                    setUploadingImg(false);
                   }
                 }}
               />
             </label>
             {imgUrl && (
-              <button type="button" className="small" onClick={() => saveLocalImg("")}>
+              <button type="button" className="small" disabled={uploadingImg} onClick={() => savePhoto("")}>
                 {t("Remove", "કાઢો")}
               </button>
             )}
