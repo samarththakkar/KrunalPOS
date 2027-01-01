@@ -12,6 +12,7 @@ export type Product = {
   weight: number;
   bag: number;
   kg: number;
+  imageUrl?: string;
   active: boolean;
 };
 export type Line = {

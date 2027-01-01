@@ -105,6 +105,7 @@ const product = z.object({
   weight: positive.optional().default(50000),
   bag: positive,
   kg: z.number().int().nonnegative().max(100000000),
+  imageUrl: z.string().trim().max(200000).optional(),
   active: z.boolean(),
 });
 const userId = z.string().regex(/^usr_[a-z0-9]+$/);
@@ -370,11 +371,18 @@ export function appFor(db: DB, onChange?: (event: string) => void) {
       throw new Fail(401, "LOGIN");
 
     const sid = randomBytes(12).toString("hex");
-    await db.query(
-      `INSERT INTO pos.user_sessions (user_id, token_hash, device_name, expires_at)
-       VALUES ($1, $2, $3, now() + interval '12 hours')`,
-      [row.id, hashToken(sid), req.get("X-KSA") || "web"],
-    );
+    await db.tx(async (q) => {
+      await q(
+        `UPDATE pos.user_sessions SET revoked_at = now()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [row.id],
+      );
+      await q(
+        `INSERT INTO pos.user_sessions (user_id, token_hash, device_name, expires_at)
+         VALUES ($1, $2, $3, now() + interval '12 hours')`,
+        [row.id, hashToken(sid), req.get("X-KSA") || "web"],
+      );
+    });
     const user: User = {
       id: uidOut(row.id),
       mobile: row.mobile,

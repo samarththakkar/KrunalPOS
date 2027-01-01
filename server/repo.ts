@@ -121,11 +121,12 @@ export async function listProducts(
     code: string;
     name_local: string;
     pack_weight_milli: number | null;
+    image_url: string | null;
     bag_price: string | null;
     kg_price: string | null;
     is_active: boolean;
   }>(
-    `SELECT p.id, p.code, p.name_local, p.pack_weight_milli, p.is_active,
+    `SELECT p.id, p.code, p.name_local, p.pack_weight_milli, p.image_url, p.is_active,
        (SELECT pp.price_p FROM pos.product_prices pp
         WHERE pp.tenant_id = p.tenant_id AND pp.product_id = p.id AND pp.unit_id = $2 AND pp.effective_to IS NULL
         ORDER BY pp.effective_from DESC, pp.id DESC LIMIT 1) as bag_price,
@@ -144,6 +145,7 @@ export async function listProducts(
     weight: r.pack_weight_milli ?? 50000,
     bag: Number(r.bag_price ?? 0),
     kg: Number(r.kg_price ?? 0),
+    imageUrl: r.image_url || undefined,
     active: r.is_active,
   }));
 }
@@ -152,7 +154,15 @@ export async function saveProduct(
   q: Query,
   ctx: Ctx,
   rawId: string | undefined,
-  p: { code: string; gu: string; weight: number; bag: number; kg: number; active: boolean },
+  p: {
+    code: string;
+    gu: string;
+    weight: number;
+    bag: number;
+    kg: number;
+    imageUrl?: string;
+    active: boolean;
+  },
 ): Promise<Product> {
   let code = p.code;
   if (!rawId && !code) {
@@ -164,22 +174,34 @@ export async function saveProduct(
     code = String(n).padStart(3, "0");
   }
   const dbId = rawId ? pidIn(rawId) : undefined;
+  const imgVal = p.imageUrl === undefined ? undefined : p.imageUrl.trim() || null;
   const [row] = dbId
     ? await q<{ id: string }>(
-        `UPDATE pos.products
-         SET code = coalesce(nullif($3, ''), code),
-             name_local = $4,
-             pack_weight_milli = $5,
-             is_active = $6
-         WHERE tenant_id = $1 AND id = $2
-         RETURNING id`,
-        [ctx.tenantId, dbId, code, p.gu, p.weight, p.active],
+        imgVal === undefined
+          ? `UPDATE pos.products
+             SET code = coalesce(nullif($3, ''), code),
+                 name_local = $4,
+                 pack_weight_milli = $5,
+                 is_active = $6
+             WHERE tenant_id = $1 AND id = $2
+             RETURNING id`
+          : `UPDATE pos.products
+             SET code = coalesce(nullif($3, ''), code),
+                 name_local = $4,
+                 pack_weight_milli = $5,
+                 is_active = $6,
+                 image_url = $7
+             WHERE tenant_id = $1 AND id = $2
+             RETURNING id`,
+        imgVal === undefined
+          ? [ctx.tenantId, dbId, code, p.gu, p.weight, p.active]
+          : [ctx.tenantId, dbId, code, p.gu, p.weight, p.active, imgVal],
       )
     : await q<{ id: string }>(
-        `INSERT INTO pos.products (tenant_id, code, name_local, pack_weight_milli, is_active)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO pos.products (tenant_id, code, name_local, pack_weight_milli, is_active, image_url)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id`,
-        [ctx.tenantId, code, p.gu, p.weight, p.active],
+        [ctx.tenantId, code, p.gu, p.weight, p.active, imgVal ?? null],
       );
   if (!row) throw new Error("MISSING");
 

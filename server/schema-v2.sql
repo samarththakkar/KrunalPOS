@@ -160,11 +160,13 @@ CREATE TABLE IF NOT EXISTS pos.products (
   name_en TEXT,
   name_local TEXT NOT NULL,
   pack_weight_milli INT CHECK (pack_weight_milli IS NULL OR pack_weight_milli > 0),
+  image_url TEXT,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, code),
   UNIQUE (tenant_id, id)
 );
+ALTER TABLE pos.products ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 CREATE TABLE IF NOT EXISTS pos.product_prices (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

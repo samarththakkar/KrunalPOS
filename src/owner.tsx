@@ -1668,6 +1668,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
   ).padStart(3, "0");
   const imgKey = p ? p.code : nextCode;
   const [imgUrl, setImgUrl] = useState<string>(() => {
+    if (p?.imageUrl) return p.imageUrl;
     try {
       const m = JSON.parse(localStorage.getItem("productImages") || "{}");
       return m[imgKey] || "";
@@ -1701,6 +1702,7 @@ function ProductForm({ p, close }: { p: Product | null; close: () => void }) {
         active: !!data.active,
         bag: parseDecimal(String(data.bag)),
         kg: kgVal,
+        imageUrl: imgUrl,
       });
       await refresh();
       close();

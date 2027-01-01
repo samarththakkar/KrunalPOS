@@ -1243,11 +1243,13 @@ export function POS({
                 <div className="quick-grid">
                   {(saleMode === "loose" ? active.filter((x) => x.kg > 0) : active).map((v) => {
                     const inCart = cart.filter((l) => l.id === v.id);
-                    let thumb = "";
-                    try {
-                      const m = JSON.parse(localStorage.getItem("productImages") || "{}");
-                      thumb = m[v.code] || "";
-                    } catch {}
+                    let thumb = v.imageUrl || "";
+                    if (!thumb) {
+                      try {
+                        const m = JSON.parse(localStorage.getItem("productImages") || "{}");
+                        thumb = m[v.code] || "";
+                      } catch {}
+                    }
                     return (
                       <div className="quick-card-wrap" key={v.id}>
                         <button
