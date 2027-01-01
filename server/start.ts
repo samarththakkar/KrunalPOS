@@ -1,3 +1,4 @@
+import express from "express";
 import dotenv from "dotenv";
 import { readFileSync } from "node:fs";
 import { createServer as http } from "node:http";
@@ -5,7 +6,7 @@ import { createServer as https } from "node:https";
 import { parseEnv } from "@neon/env";
 import neonConfig from "../neon";
 import { Server } from "socket.io";
-import { connect } from "./db";
+import { connect, type DB } from "./db";
 import { appFor } from "./api";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
@@ -52,15 +53,39 @@ async function connectWithRetry(attempts = 5) {
   }
   throw Error("Database connection failed");
 }
-const db = await connectWithRetry();
+const rootApp = express();
+rootApp.disable("x-powered-by");
+rootApp.get("/health", (_, res) => res.status(200).json({ ok: true }));
+
+let dbInstance: DB | undefined;
+let innerApp: ReturnType<typeof appFor> | undefined;
 let io: Server | undefined;
-const app = appFor(db, (type) => {
-  io?.emit("ksa:change", { type });
+
+const dbReady = connectWithRetry().then((db) => {
+  dbInstance = db;
+  innerApp = appFor(db, (type) => {
+    io?.emit("ksa:change", { type });
+  });
+  return innerApp;
 });
+dbReady.catch((e) => {
+  console.error("Fatal database startup error:", e);
+  process.exit(1);
+});
+
+rootApp.use(async (req, res, next) => {
+  try {
+    const app = innerApp || (await dbReady);
+    app(req, res, next);
+  } catch (e) {
+    next(e);
+  }
+});
+
 const server =
   TLS_KEY && TLS_CERT
-    ? https({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, app)
-    : http(app);
+    ? https({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, rootApp)
+    : http(rootApp);
 io = new Server(server, {
   cors: {
     origin: ["capacitor://localhost", "https://localhost"],
@@ -81,7 +106,7 @@ for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, () => {
     io?.close();
     server.close(async () => {
-      await db.close();
+      if (dbInstance) await dbInstance.close();
       process.exit(0);
     });
   });
