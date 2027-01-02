@@ -24,7 +24,7 @@ export async function uploadImage(file: File): Promise<string> {
     }
     const data = (await res.json()) as { secure_url?: string };
     if (!data.secure_url) throw new Error("No URL returned");
-    return data.secure_url;
+    return data.secure_url.replace(/\.(heic|heif)$/i, ".jpg");
   }
 
   // Fallback: resize to <=256px WebP/JPEG data URL stored locally
