@@ -336,6 +336,7 @@ export function POS({
         : 0,
     );
     payer(editingBill.name || "");
+    setCustName(editingBill.customerName || editingBill.name || "");
     inCash(editingBill.cash > 0 ? String(editingBill.cash / 100) : "");
     inOnline(editingBill.online > 0 ? String(editingBill.online / 100) : "");
     setCashGiven("");
@@ -514,11 +515,11 @@ export function POS({
     if (lock.current) return;
     if (!pending) {
       if (!paid || changed || !cart.length) return;
-      if (mode && name.trim() && convertWithCache(name) !== name) {
-        payer(convertWithCache(name));
+      if (mode && custName.trim() && convertWithCache(custName) !== custName) {
+        setCustName(convertWithCache(custName));
         return;
       }
-      if (mode && name.trim() && !validName(name)) {
+      if (mode && custName.trim() && !validName(custName)) {
         err(t("Check the Gujarati name.", "ગુજરાતીમાં નામ તપાસો."));
         return;
       }
@@ -532,7 +533,7 @@ export function POS({
           "bills/" + editingBill.no,
           {
             lines,
-            name: mode ? name.trim() : "",
+            name: mode ? (custName.trim() || name.trim()) : "",
             onlineMethod: mode ? onlineMethod : "paytm",
             cash: tender,
             online: total - tender,
@@ -580,7 +581,7 @@ export function POS({
     const body = pending || {
       lines,
       op: opId(),
-      name: mode ? name.trim() : "",
+      name: mode ? (custName.trim() || name.trim()) : "",
       onlineMethod: mode ? onlineMethod : "paytm",
       cash: tender,
       online: total - tender,
@@ -965,22 +966,6 @@ export function POS({
                       HDFC Bank
                     </button>
                   </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="online-payer-name">
-                    {t("Online payer name (optional)", "ચૂકવનારનું નામ (મરજિયાત)")}
-                  </label>
-                  <GujaratiInput
-                    id="online-payer-name"
-                    inputRef={nameInput}
-                    maxLength={90}
-                    placeholder={t("Optional · Type in English", "મરજિયાત · અંગ્રેજીમાં લખો")}
-                    value={name}
-                    onValue={(next) => {
-                      payer(next);
-                      err("");
-                    }}
-                  />
                 </div>
               </>
             )}
