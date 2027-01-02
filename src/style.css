@@ -19,8 +19,9 @@ body,
   margin: 0;
   overscroll-behavior-y: none;
 }
+html,
 body {
-  background: var(--bg);
+  background: #ffffff;
 }
 @media (max-width: 900px) {
   html,
@@ -2498,7 +2499,7 @@ body.kbd-open .fab-newbill {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 2px;
   flex-wrap: wrap;
 }
 .report-head-row h1 {

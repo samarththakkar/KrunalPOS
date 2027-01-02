@@ -119,12 +119,13 @@
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
+  background: var(--bg, #f3f6fb);
 }
 
 /* Override legacy .content inside new AppShell cleanly */
 .dk-content {
   width: 100%;
-  padding: var(--sp-3) var(--sp-3) calc(var(--sp-6) + env(safe-area-inset-bottom));
+  padding: 10px var(--sp-3) calc(var(--sp-6) + env(safe-area-inset-bottom));
 }
 
 /* Mobile 5-Tab Bottom Navigation (<1024px) */
